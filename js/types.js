@@ -21,5 +21,6 @@ const TYPES={
 const SHORT=['A320','A21N','B738','A320','B738','E190','CRJ9','AT76','DH8D'], LONG=['B789','A359','B77W','B789','B744','A388'];
 const HOME={GB:['Speedbird','Easy','Shuttle','Virgin'],IE:['Shamrock','Ryanair'],US:['American','United','Delta','Southwest','JetBlue','Alaska'],CA:['Air Canada','WestJet'],FR:['Airfrans'],DE:['Lufthansa','Eurowings'],NL:['KLM','Transavia'],ES:['Iberia','Vueling'],IT:['ITA'],PT:['Air Portugal'],CH:['Swiss'],AT:['Austrian'],TR:['Turkish'],AE:['Emirates','Etihad'],QA:['Qatari'],SA:['Saudia'],IN:['Air India','IndiGo'],CN:['Air China','China Eastern','China Southern'],HK:['Cathay'],JP:['All Nippon','Japan Air'],KR:['Korean Air','Asiana'],SG:['Singapore'],TH:['Thai'],AU:['Qantas','Virgin Australia'],NZ:['New Zealand'],BR:['TAM','Gol','Azul'],MX:['Aeromexico','Volaris'],ZA:['Springbok'],NO:['Nordic','Scandinavian'],SE:['Scandinavian'],DK:['Scandinavian'],FI:['Finnair'],PL:['Pollot'],GR:['Aegean'],EG:['Egyptair'],ET:['Ethiopian'],RU:['Aeroflot']};
 const WORLD=['Lufthansa','Airfrans','KLM','Emirates','Qatari','Turkish','Speedbird','Singapore','United','Cathay'];
+const isGA=type=>TYPES[type].cat==='light'||TYPES[type].cat==='bizjet';
 // required spacing in nautical miles for a follower behind a leader
 function wakeGap(lead,follow){const t={J:{H:6,M:7,L:8},H:{H:4,M:5,L:6},M:{L:5}};return(t[lead]&&t[lead][follow])||3}

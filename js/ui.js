@@ -103,7 +103,7 @@ function pickers(p){
     if(!m.fix)return[grid([back]),grid(S.fixes.filter(f=>f.type!=='FIX').map(f=>btn(f.id+' '+f.type,()=>menu.fix=f.id)),'four')];
     return[grid([back,btn('Inbound',()=>m.out=false,m.out?'':'on'),btn('Outbound',()=>m.out=true,m.out?'on':'')]),grid(HEADINGS.map(h=>btn(hd(h),done_(()=>AIR.radial(p,m.fix,h,!m.out)))),'six')]}
   if(m.name==='via'){const refs=[...new Set(AP.field.taxi.map(t=>t.ref).filter(Boolean))].sort();return[grid([back]),grid(refs.map(r=>btn(r,done_(()=>GND.taxi(p,r)))),'six')]}
-  if(m.name==='stand')return[grid([back]),grid(AP.field.parks.filter(s=>!busyStand(s.ref)).slice(0,42).map(s=>btn(s.ref,done_(()=>GND.stand(p,s.ref)))),'six')];
+  if(m.name==='stand')return[grid([back]),grid(AP.field.parks.filter(s=>suits(s,p.type)&&!busyStand(s.ref)).slice(0,42).map(s=>btn(s.ref,done_(()=>GND.stand(p,s.ref)))),'six')];
   if(m.name==='give')return[grid([back]),grid(S.planes.filter(q=>q!==p&&!q.gone&&q.stage!=='gate').map(q=>btn(q.id,done_(()=>GND.give(p,q.id)))))];
   return[grid([back])];
 }

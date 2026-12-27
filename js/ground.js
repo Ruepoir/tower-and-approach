@@ -28,8 +28,14 @@ function buildField(el){
   const usable=list=>{const out=[];for(const s of list){const ends=[s.pts[0],s.pts[s.pts.length-1]].map(p=>({p,c:clearance(p)})).sort((a,b)=>b.c-a.c)[0];
     if(ends.c<0)continue;const[n,d]=nearest(ends.p,true);if(n>=0&&d<150*M&&!out.some(q=>dist(q.p,ends.p)<45*M))out.push({ref:s.ref||String(out.length+1),p:ends.p,n})}return out};
   F.parks=usable(F.stands.filter(s=>!s.gate));if(F.parks.length<6)F.parks=usable(F.stands);
+  // airline stands are by terminals or out on open aprons; private aircraft park by the hangars, away from terminals
+  const near=(p,kind,d)=>F.areas.some(a=>a.k===kind&&a.p.some((q,i)=>{const r=a.p[(i+1)%a.p.length],dx=r[0]-q[0],dy=r[1]-q[1],t=Math.max(0,Math.min(1,((p[0]-q[0])*dx+(p[1]-q[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p[0]-q[0]-dx*t,p[1]-q[1]-dy*t)<d*M}));
+  const gates=F.stands.filter(s=>s.gate);
+  for(const s of F.parks){const atGate=near(s.p,'terminal',220)||gates.some(q=>dist(q.p,s.p)<90*M);s.cls=atGate?'airline':near(s.p,'hangar',250)?'ga':'remote'}
+  if(!F.parks.some(s=>s.cls==='ga')&&F.parks.some(s=>s.cls==='airline'))for(const s of F.parks)if(s.cls==='remote'&&near(s.p,'hangar',500))s.cls='ga';
   return F;
 }
+const suits=(s,type)=>isGA(type)?s.cls==='ga':s.cls!=='ga';
 function route(from,to,avoid){
   const F=AP.field,D=new Map([[from,0]]),prev=new Map(),open=[[0,from]];
   while(open.length){
@@ -68,12 +74,14 @@ function gndStart(){
   const entry=onIt.find(i=>F.adj[i].some(x=>!x.rw&&F.rwOf[x.to]<0||!x.rw))??onIt[0]??F.nearest(e.at)[0];
   S.entry=entry;S.next=2;S.rwNext=25;S.rwUse={};
   const free=F.parks.slice().sort(()=>Math.random()-.5);
-  S.parked=free.slice(0,Math.min(10,free.length>>2)).map(s=>({p:s.p,ref:s.ref,n:s.n,type:rnd(SHORT),h:Math.random()*360}));
+  S.parked=free.slice(0,Math.min(10,free.length>>2)).map(s=>({p:s.p,ref:s.ref,n:s.n,type:rnd(s.cls==='ga'?['C172','PC12','C56X']:SHORT),h:Math.random()*360}));
 }
 const busyStand=ref=>S.planes.some(p=>p.stand===ref)||S.parked.some(p=>p.ref===ref);
-function freeStand(){const c=AP.field.parks.filter(s=>!busyStand(s.ref));return c.length?rnd(c):null}
+function freeStand(type){const c=AP.field.parks.filter(s=>suits(s,type)&&!busyStand(s.ref));return c.length?rnd(c):null}
+// a flight together with a stand that suits it; if there is no private apron, it becomes an airline flight
+function flightAndStand(){for(let n=0;n<30;n++){const f=newFlight();if(TYPES[f.type].wake==='J'&&AP.longest<1.6)f.type='A320';const s=freeStand(f.type);if(s)return[f,s]}return[null,null]}
 function spawnGroundDep(){
-  const s=freeStand();if(!s)return;const f=newFlight();if(TYPES[f.type].wake==='J'&&AP.longest<1.6)f.type='A320';
+  const[f,s]=flightAndStand();if(!s)return;
   const a=AP.field.adj[s.n][0],n=a?AP.field.nodes[a.to]:s.p;
   const p={...f,kind:'dep',stage:'gate',stand:s.ref,x:s.p[0],y:s.p[1],node:s.n,h:bearing(s.p[0]-n[0],s.p[1]-n[1])||0,spd:0,call:true,wait:0};
   S.planes.push(p);S.made++;beep(520);pilot(p,'Ground, '+p.id+', stand '+s.ref+', request pushback and start, information '+S.atis+'.');if(!sel())S.sel=p.id;
@@ -86,7 +94,8 @@ function spawnGroundArr(){
   // walk away from the runway until clear of it
   let u=x,prev=-1,run=0;const trail=[x];
   for(let k=0;k<30&&run<160*M;k++){const n=F.adj[u].find(a=>a.to!==prev&&!a.rw&&(F.rwOf[a.to]<0||k<2));if(!n)break;if(F.rwOf[n.to]<0)run+=n.d;prev=u;u=n.to;trail.push(u)}
-  const p={...newFlight(),kind:'arr',stage:'landing',x:e.thr[0],y:e.thr[1],h:e.hdg,spd:135,pts:[e.thr,...trail.map(i=>F.nodes[i])],i:0,stops:[],node:u,moving:true,rw:ri};
+  const[f,park]=flightAndStand();if(!park)return;
+  const p={...f,kind:'arr',stage:'landing',x:e.thr[0],y:e.thr[1],h:e.hdg,spd:135,pts:[e.thr,...trail.map(i=>F.nodes[i])],i:0,stops:[],node:u,moving:true,rw:ri};
   S.planes.push(p);S.made++;S.rwUse[ri]=S.t+22;log('Tower traffic: '+p.id+' landing runway '+e.id+'.');
 }
 const GND={
@@ -149,7 +158,7 @@ function gndStep(dt){
     if(p.stage==='short'&&p.moving)p.stage='taxi';
     if(p.i>=p.pts.length){p.moving=false;p.spd=0;
       if(p.stage==='push'){p.stage='pushed';p.call=true;pilot(p,p.id+', pushback complete, request taxi.')}
-      else if(p.stage==='landing'){p.stage='vacated';p.call=true;const s=freeStand();if(s){p.stand=s.ref;p.goal=s.n;p.spot=s.p}pilot(p,'Ground, '+p.id+', runway '+S.arr.id+' vacated, request taxi.')}
+      else if(p.stage==='landing'){p.stage='vacated';p.call=true;const s=freeStand(p.type);if(s){p.stand=s.ref;p.goal=s.n;p.spot=s.p}pilot(p,'Ground, '+p.id+', runway '+S.arr.id+' vacated, request taxi.')}
       else if(p.stage==='taxi'&&p.kind==='arr'){if(dist([p.x,p.y],p.spot)>1*M){p.pts.push(p.spot);p.moving=true}else{S.done++;points(120);pilot(p,p.id+', on stand '+p.stand+'. Thank you, good day.');S.parked.push({p:p.spot,ref:p.stand,type:p.type,h:p.h,n:p.node});remove(p)}}
       else if(p.stage==='taxi'){p.stage='ready';p.call=true;pilot(p,p.id+', holding point runway '+S.dep.id+', ready.')}
     }

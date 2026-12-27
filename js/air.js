@@ -5,7 +5,7 @@ const agl=p=>p.alt-AP.elev;
 function newFlight(long){
   const home=HOME[AP.cc]||[],air=home.length&&Math.random()<.6?rnd(home):rnd(WORLD);
   let type=rnd(AP.longest>1.45&&Math.random()<.22?LONG:SHORT);
-  if(AP.longest<1)type=rnd(['AT76','DH8D','E190','C56X','PC12']);
+  if(AP.longest<1)type=rnd(['AT76','DH8D','E190']);
   else if(type==='A388'&&AP.longest<1.6)type='B789';
   if(Math.random()<.07){type=rnd(['C172','PC12','C56X','GLF6']);const reg=String.fromCharCode(...[0,1,2].map(()=>65+Math.random()*26|0));return{id:(AP.cc==='US'?'November '+(100+Math.random()*899|0)+' ':'Golf ')+reg,type}}
   return{id:air+' '+(10+Math.random()*890|0),type};
