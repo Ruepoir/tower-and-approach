@@ -15,7 +15,7 @@
 html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:15px ui-monospace,Menlo,monospace;touch-action:manipulation}
 #app{height:100%;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 header{display:flex;gap:8px;align-items:center;padding:6px 12px;border-bottom:1px solid var(--line)}
-header span{flex:1;font-size:13px}
+header span{flex:1;font-size:12px}header button{padding:0 8px;font-size:13px}
 button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 10px}
 button:active{background:var(--line)}
 button:disabled{opacity:.35}
@@ -25,6 +25,7 @@ button:disabled{opacity:.35}
 #radio div{flex:none}#radio div:last-child{color:var(--ink)}
 #radio .bad{color:var(--bad)!important}
 #ctl{padding:6px 10px 8px;display:grid;gap:6px}
+#list{position:absolute;left:6px;top:6px;display:grid;gap:4px;justify-items:start}#list button{min-height:30px;font-size:11px;border-radius:8px;opacity:.9}#list .on{border-color:#fff}#list .bad{color:var(--bad)}#list .dep{color:#7cc8ff}
 #dep{display:flex;gap:8px;align-items:center;font-size:12px}#next{flex:1}#takeoff{min-width:96px}
 #cover .alt{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
 #who{font-size:13px;min-height:18px;color:var(--go)}
@@ -38,8 +39,8 @@ h1{font-size:26px;color:var(--go)}
 [hidden]{display:none!important}
 </style></head><body>
 <div id="app">
-<header><span id="hud"></span><button id="snd">Sound on</button><button id="pause">Pause</button></header>
-<div id="map"><canvas id="radar"></canvas><div id="credit"></div><div id="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">&minus;</button><button id="home" aria-label="Recentre">&#9678;</button><button id="layer">Radar</button></div></div>
+<header><span id="hud"></span><button id="fast">1x</button><button id="snd">Sound on</button><button id="pause">Pause</button></header>
+<div id="map"><canvas id="radar"></canvas><div id="credit"></div><div id="list"></div><div id="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">&minus;</button><button id="home" aria-label="Recentre">&#9678;</button><button id="layer">Radar</button></div></div>
 <div id="radio" aria-live="polite"></div>
 <div id="ctl">
 <div id="dep"><span id="next"></span><button id="takeoff">Take off</button></div>
@@ -79,11 +80,13 @@ const rnd=a=>a[Math.random()*a.length|0];
 
 function size(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);K0=Math.min(W/36,H/30);view();draw()}
 function beep(f,t=.12){if(!sound||!ac)return;const o=ac.createOscillator(),v=ac.createGain();o.frequency.value=f;v.gain.value=.06;o.connect(v).connect(ac.destination);o.start();o.stop(ac.currentTime+t)}
-function say(t,bad){S.log.push({t,bad:!!bad});S.log=S.log.slice(-3);$('radio').replaceChildren(...S.log.map(m=>{const e=document.createElement('div');e.textContent=m.t;if(m.bad)e.className='bad';return e}))}
+function speak(t){const v=window.speechSynthesis;if(!sound||!v)return;if(v.pending)v.cancel();
+  const u=new SpeechSynthesisUtterance(t.replace(/^(Tower|TRAFFIC|TERRAIN!)\S*\s*/,'$1 '));u.lang='en-GB';u.rate=1.15;u.pitch=.7+(t.charCodeAt(0)%7)/10;v.speak(u)}
+function say(t,bad){speak(t);S.log.push({t,bad:!!bad});S.log=S.log.slice(-3);$('radio').replaceChildren(...S.log.map(m=>{const e=document.createElement('div');e.textContent=m.t;if(m.bad)e.className='bad';return e}))}
 
 function newShift(){
   const n=save.shift[code]||1;
-  S={code,shift:n,arr:Math.min(3+n,10),dep:Math.min(2+n,9),gap:Math.max(18,34-n*3),next:1,nextDep:8,made:0,depMade:0,sos:2+Math.random()*2|0,queue:[],done:0,errors:0,planes:[],sel:null,log:[],busy:{},alarm:0,warned:{},paused:false,over:false};
+  S={code,shift:n,arr:Math.min(3+n,10),dep:Math.min(2+n,9),gap:Math.max(18,34-n*3),next:1,nextDep:8,made:0,depMade:0,score:0,storms:Array.from({length:save.shift[code]>2?3:2},(_,i)=>{const a=Math.random()*6.28,d=10+Math.random()*8;return{x:Math.cos(a)*d,y:Math.sin(a)*d,r:2+Math.random()*2,vx:(Math.random()-.5)*.08,vy:(Math.random()-.5)*.08}}),sos:2+Math.random()*2|0,queue:[],done:0,errors:0,planes:[],sel:null,log:[],busy:{},alarm:0,warned:{},paused:false,over:false};
   say('Tower: '+A.name+', shift '+n+'. Landing '+A.land.id+', departing '+A.dep.id+'.');
 }
 const flight=()=>rnd(AIRLINES)+' '+(10+Math.random()*890|0);
@@ -121,6 +124,11 @@ function takeoff(){
   S.sel=d.id;say(d.id+': Rolling, runway '+D.id+'.');beep(880);hud();
 }
 const sel=()=>S&&S.planes.find(p=>p.id===S.sel);
+let listKey='';
+function list(){const html=S?S.planes.map(p=>'<button data-id="'+p.id+'" class="'+(p.id===S.sel?'on ':'')+(p.sos||p.terr?'bad':p.dep?'dep':'')+'">'+p.id+(p.sos?' !':'')+'</button>').join(''):'';
+  if(html!==listKey){listKey=html;$('list').innerHTML=html}}
+$('list').addEventListener('pointerdown',e=>{const id=e.target.dataset?.id;if(id&&S){S.sel=id;hud()}});
+let speed=1;$('fast').onclick=()=>{speed=speed===1?2:1;$('fast').textContent=speed+'x'};
 
 function order(kind,v){
   const p=sel();if(!p||S.paused||S.over)return;
@@ -143,6 +151,7 @@ function refusal(p){
 }
 function clearLand(){
   const p=sel();if(!p||S.paused||S.over||p.land)return;
+  if(p.dep){const e=edge(A.gates.find(g=>g.id===p.gate).brg,0);p.th=norm(Math.round(bearing(e[0]-p.x,e[1]-p.y)));p.talt=Math.max(p.talt,6000);say(p.id+': Direct '+p.gate+', climbing '+p.talt+' feet.');hud();return}
   const why=refusal(p);
   if(why){say(p.id+': Unable, '+why+'.');beep(200,.2)}else{p.land=true;say(p.id+': Cleared to land, runway '+A.land.id+'.');beep(880)}
   hud();
@@ -173,7 +182,7 @@ function step(dt){ // dt in real seconds
       const n=rel(p);
       if(n.along<1&&!p.short){if(S.busy[L.id]>0){goAround(p);continue}p.short=true}
       if(n.along<=0){
-        if(Math.abs(n.cross)<.5&&p.alt<600){remove(p);S.done++;S.busy[L.id]=7;say(p.id+': '+rnd(['Down safe. Thanks!','On the ground. Cheers.','Vacating. Good day.']));beep(1040,.25)}
+        if(Math.abs(n.cross)<.5&&p.alt<600){remove(p);S.done++;S.score+=p.sos&&!p.late?250:100;S.busy[L.id]=7;say(p.id+': '+rnd(['Down safe. Thanks!','On the ground. Cheers.','Vacating. Good day.']));beep(1040,.25)}
         else goAround(p);
         continue;
       }
@@ -182,7 +191,7 @@ function step(dt){ // dt in real seconds
       remove(p);
       if(!p.dep){S.errors+=2;say(p.id+': You have lost us. Diverting.',true);beep(150,.4);continue}
       const e=edge(A.gates.find(g=>g.id===p.gate).brg,0), ok=Math.hypot(p.x-e[0],p.y-e[1])<6;
-      if(ok&&p.alt>=5900){S.done++;say(p.id+': Passing '+p.gate+'. Goodbye!');beep(1040,.25)}
+      if(ok&&p.alt>=5900){S.done++;S.score+=80;say(p.id+': Passing '+p.gate+'. Goodbye!');beep(1040,.25)}
       else{S.errors+=ok?1:2;say(p.id+': '+(ok?'Left too low.':'Wrong way! We wanted '+p.gate+'.'),true);beep(150,.4)}
     }
   }
@@ -193,6 +202,14 @@ function step(dt){ // dt in real seconds
     const near=h>1&&p.alt<h+800;
     if(near&&!p.terr){say('TERRAIN! '+p.id+', climb now!',true);beep(1300,.25)}
     p.terr=near;
+  }
+  for(const c of S.storms||[]){c.x+=c.vx*dt;c.y+=c.vy*dt;if(Math.abs(c.x)>22)c.vx*=-1;if(Math.abs(c.y)>24)c.vy*=-1}
+  for(const p of S.planes){
+    p.tick=(p.tick||0)-dt;if(p.tick<=0){p.tick=1;(p.trail=p.trail||[]).push([p.x,p.y]);if(p.trail.length>8)p.trail.shift()}
+    const wet=p.alt>500&&(S.storms||[]).some(c=>Math.hypot(p.x-c.x,p.y-c.y)<c.r);
+    if(!wet){p.wet=0;continue}
+    if(!p.wet)say(p.id+': Severe turbulence! Get us out of this.',true);
+    const was=p.wet;p.wet+=dt;if(was<=5&&p.wet>5){S.errors++;say(p.id+': Passengers injured in that storm.',true)}
   }
   // separation
   const near=new Set();
@@ -215,10 +232,11 @@ function end(crash){
   S.over=true;
   const stars=crash?0:S.errors===0?3:S.errors<=2?2:S.done>=(S.arr+S.dep)/2?1:0;
   const n=S.shift;
-  if(stars>0){save.shift[code]=n+1;store()}
+  const score=Math.max(0,S.score-S.errors*40);save.best=save.best||{};const record=score>(save.best[code]||0);if(record)save.best[code]=score;
+  if(stars>0)save.shift[code]=n+1;store();
   card('<h1>'+(crash?'Crash':stars?'Shift complete':'Sacked (for today)')+'</h1>'+
     (crash?'<p>'+crash+'</p>':'<div class="stars">'+'\u2605'.repeat(stars)+'\u2606'.repeat(3-stars)+'</div>')+
-    '<p>Handled '+S.done+' of '+(S.arr+S.dep)+' flights. Mistakes: '+S.errors+'.</p><button id="go">'+(stars?'Start shift '+(n+1):'Try shift '+n+' again')+'</button><button class="alt" id="menu">Change airport</button>');
+    '<p>Score '+score+(record?'. New best!':'. Best '+save.best[code])+'</p><p>Handled '+S.done+' of '+(S.arr+S.dep)+' flights. Mistakes: '+S.errors+'.</p><button id="go">'+(stars?'Start shift '+(n+1):'Try shift '+n+' again')+'</button><button class="alt" id="menu">Change airport</button>');
   $('go').onclick=()=>{newShift();$('cover').hidden=true;hud()};
   $('menu').onclick=menu;
 }
@@ -226,6 +244,7 @@ function card(h){$('card').innerHTML=h;$('cover').hidden=false}
 
 // live map tiles: satellite imagery and terrain heights
 const SAT=(z,x,y)=>`https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/${z}/${y}/${x}.jpg`;
+const BASE=(z,x,y)=>`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/Landsat_WELD_CorrectedReflectance_TrueColor_Global_Annual/default/2000-12-01/GoogleMapsCompatible_Level12/${z}/${y}/${x}.jpg`;
 const DEM=(z,x,y)=>`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
 const tx=(lon,z)=>(lon+180)/360*2**z, ty=(lat,z)=>{const r=lat*Math.PI/180;return(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z};
 const tlon=(x,z)=>x/2**z*360-180, tlat=(y,z)=>Math.atan(Math.sinh(Math.PI*(1-2*y/2**z)))*180/Math.PI;
@@ -236,9 +255,11 @@ function tile(url){let i=cache.get(url);if(!i){i=new Image();i.crossOrigin='anon
 function drawSat(){
   const z=Math.max(8,Math.min(13,Math.round(Math.log2(K*360*60*Math.cos(A.lat*Math.PI/180)*(devicePixelRatio||1)/256/1.5))));
   const x0=lonAt(C[0]-W/2/K),x1=lonAt(C[0]+W/2/K),y0=latAt(C[1]-H/2/K),y1=latAt(C[1]+H/2/K);
-  for(const n of z>10?[10,z]:[z])for(let X=Math.floor(tx(x0,n));X<=tx(x1,n);X++)for(let Y=Math.floor(ty(y0,n));Y<=ty(y1,n);Y++){
-    const i=tile(SAT(n,X,Y));if(!i)continue;const l=px(nmx(tlon(X,n))),t=py(nmy(tlat(Y,n)));
-    g.drawImage(i,l,t,px(nmx(tlon(X+1,n)))-l+.5,py(nmy(tlat(Y+1,n)))-t+.5)}
+  const paint=(url,n)=>{for(let X=Math.floor(tx(x0,n));X<=tx(x1,n);X++)for(let Y=Math.floor(ty(y0,n));Y<=ty(y1,n);Y++){
+    const i=tile(url(n,X,Y));if(!i)continue;const l=px(nmx(tlon(X,n))),t=py(nmy(tlat(Y,n)));
+    g.drawImage(i,l,t,px(nmx(tlon(X+1,n)))-l+.5,py(nmy(tlat(Y+1,n)))-t+.5)}};
+  if(z>10)paint(BASE,10);paint(BASE,Math.min(z,12));
+  if(navigator.onLine)paint(SAT,z);
 }
 // every tile the four airports need, for playing with no connection
 function wanted(){
@@ -247,8 +268,7 @@ function wanted(){
     const k=Math.cos(ap.lat*Math.PI/180);
     const add=(url,z,ax,ay,bx,by)=>{for(let X=Math.floor(tx(ap.lon+ax/60/k,z));X<=tx(ap.lon+bx/60/k,z);X++)for(let Y=Math.floor(ty(ap.lat-ay/60,z));Y<=ty(ap.lat-by/60,z);Y++)out.add(url(z,X,Y))};
     add(DEM,10,GX,GY,GX+GW*GR,GY+GH*GR);
-    for(let z=8;z<=12;z++)add(SAT,z,-30,-40,30,40);
-    add(SAT,13,-6,-6,6,6);
+    for(let z=8;z<=12;z++)add(BASE,z,-30,-40,30,40);
   }
   return[...out];
 }
@@ -262,7 +282,7 @@ async function saveMaps(button){
       button.textContent='Saving maps '+(++done)+' of '+all.length}};
     await Promise.all(Array.from({length:6},worker));
     button.textContent=failed?failed+' tiles failed. Tap to retry':'Maps saved. Ready for offline';
-    try{if(!failed)localStorage.setItem('towermaps','1')}catch(e){}
+    try{if(!failed)localStorage.setItem('towermaps2','1')}catch(e){}
   }catch(e){button.textContent='Could not save maps. Tap to retry'}
   button.disabled=false;
 }
@@ -313,12 +333,15 @@ function draw(){
   for(const gt of A.gates){const e=edge(gt.brg,1.3),x=px(e[0]),y=py(e[1]),on=gt.id===want;
     g.strokeStyle=g.fillStyle=on?'#7cc8ff':'#4f7f9a';g.lineWidth=on?2.5:1;g.beginPath();g.arc(x,y,on?11:7,0,7);g.stroke();g.lineWidth=1;g.fillText(gt.id,Math.min(W-24,Math.max(2,x-10)),y>H/2?y-14:y+22)}
   if(!S)return;
+  for(const c of S.storms||[]){const x=px(c.x),y=py(c.y),r=c.r*K,f=g.createRadialGradient(x,y,0,x,y,r);f.addColorStop(0,'rgba(255,80,160,.55)');f.addColorStop(.55,'rgba(255,190,60,.35)');f.addColorStop(1,'rgba(80,220,120,.08)');g.fillStyle=f;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+  for(const p of S.planes){g.fillStyle='rgba(216,243,238,.45)';for(const t of p.trail||[])g.fillRect(px(t[0])-1.5,py(t[1])-1.5,3,3)}
   for(const p of S.planes){
     const x=px(p.x),y=py(p.y),bad=(S.near||[]).includes(p.id),on=p.id===S.sel;
     const col=bad?'#ff5d5d':p.sos&&!p.land?(Date.now()%700<350?'#ff5d5d':'#ffd0d0'):p.land?'#4be39b':on?'#ffffff':p.dep?'#7cc8ff':'#ffb547';
     if(x<0||x>W||y<0||y>H){g.fillStyle=col;g.fillText('\u25CF '+p.id,Math.max(4,Math.min(W-130,x)),Math.max(14,Math.min(H-6,y)));continue}
     g.save();g.translate(x,y);g.rotate(p.h*Math.PI/180);g.fillStyle=col;g.beginPath();
     g.moveTo(0,-9);g.lineTo(2,-3);g.lineTo(9,2);g.lineTo(2,1);g.lineTo(1.5,6);g.lineTo(4,9);g.lineTo(-4,9);g.lineTo(-1.5,6);g.lineTo(-2,1);g.lineTo(-9,2);g.lineTo(-2,-3);g.fill();g.restore();
+    {const v=vec(p.h),m=p.spd/3600*60;g.strokeStyle=col;g.globalAlpha=.35;g.setLineDash([2,4]);path([[p.x,p.y],[p.x+v[0]*m,p.y+v[1]*m]]);g.stroke();g.setLineDash([]);g.globalAlpha=1}
     const r=p.th*Math.PI/180;g.strokeStyle=col;g.globalAlpha=.5;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.sin(r)*30,y-Math.cos(r)*30);g.stroke();g.globalAlpha=1;
     if(on){g.beginPath();g.arc(x,y,17,0,7);g.stroke()}
     if(bad){g.beginPath();g.arc(x,y,1.25*K,0,7);g.stroke()}
@@ -330,13 +353,14 @@ function draw(){
   if(drag&&drag.moved&&!drag.map){const p=sel();if(p){g.strokeStyle='#fff';g.setLineDash([6,5]);g.beginPath();g.moveTo(px(p.x),py(p.y));g.lineTo(drag.x,drag.y);g.stroke();g.setLineDash([]);g.fillStyle='#fff';g.fillText(hd(bearing(drag.x-px(p.x),drag.y-py(p.y))),drag.x+10,drag.y-10)}}
 }
 function hud(){
+  list();
   if(!S)return;
   $('hud').textContent='Shift '+S.shift+'  '+S.done+'/'+(S.arr+S.dep)+' done  '+S.errors+' err';
   const p=sel();
   $('who').textContent=p?p.id+(p.dep?' to '+p.gate:'')+'  hdg '+hd(p.th)+'  '+p.talt+'ft  '+p.tspd+'kt'+(p.land?'  LANDING':''):'Tap a plane';
   document.querySelectorAll('#ctl button').forEach(b=>b.disabled=!p);
   const d=S.queue[0];$('next').textContent=d?d.id+' to '+d.to+' via '+d.gate+(S.queue.length>1?' (+'+(S.queue.length-1)+' waiting)':''):'No departures waiting';$('takeoff').disabled=!d||!!takeoffBlock();
-  $('land').textContent=p&&p.land?'Landing...':p&&!refusal(p)?'Clear to land (ready)':'Clear to land';
+  $('land').textContent=p&&p.dep?'Direct to '+p.gate:p&&p.land?'Landing...':p&&!refusal(p)?'Clear to land (ready)':'Clear to land';
 }
 
 let drag=null,pinch=null;const touches=new Map();
@@ -359,23 +383,23 @@ function lift(e){touches.delete(e.pointerId);if(touches.size<2)pinch=null;
 cv.addEventListener('pointerup',lift);cv.addEventListener('pointercancel',lift);
 cv.addEventListener('wheel',e=>{e.preventDefault();const t=at(e);zoomAt(Z*Math.exp(-e.deltaY/500),t.x,t.y)},{passive:false});
 $('layer').onclick=()=>{layer={Radar:'Satellite',Satellite:'Height',Height:'Radar'}[layer];$('layer').textContent=layer;
-  $('credit').textContent=layer==='Satellite'?'Sentinel-2 cloudless by EOX (modified Copernicus data 2020)':layer==='Height'?'Terrain: Mapzen tiles on AWS':'';draw()};
+  $('credit').textContent=layer==='Satellite'?'Landsat WELD: NASA GIBS. Online: Sentinel-2 cloudless by EOX':layer==='Height'?'Terrain: Mapzen tiles on AWS':'';draw()};
 $('zin').onclick=()=>zoomAt(Z*1.6,W/2,H/2);$('zout').onclick=()=>zoomAt(Z/1.6,W/2,H/2);$('home').onclick=()=>{Z=1;P=[0,0];view();draw()};
 for(const b of document.querySelectorAll('[data-h],[data-a],[data-s]'))b.onclick=()=>{const k=Object.keys(b.dataset)[0];order(k,+b.dataset[k])};
 $('land').onclick=clearLand;$('takeoff').onclick=takeoff;
-$('snd').onclick=()=>{sound=!sound;$('snd').textContent=sound?'Sound on':'Sound off'};
+$('snd').onclick=()=>{sound=!sound;$('snd').textContent=sound?'Sound on':'Sound off';if(!sound)window.speechSynthesis?.cancel()};
 function pause(){if(!S||S.over||S.paused)return;S.paused=true;card('<h1>Paused</h1><button id="go">Resume</button>');$('go').onclick=()=>{S.paused=false;$('cover').hidden=true}}
 $('pause').onclick=pause;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 
 let last=0;
-function loop(t){const dt=Math.min(.1,(t-last)/1000||0);last=t;if(S&&!S.paused&&!S.over&&$('cover').hidden){step(dt);hud()}draw();requestAnimationFrame(loop)}
+function loop(t){const dt=Math.min(.1,(t-last)/1000||0);last=t;if(S&&!S.paused&&!S.over&&$('cover').hidden){for(let i=0;i<speed&&!S.over;i++)step(dt);hud()}draw();requestAnimationFrame(loop)}
 function menu(){
   S=null;use(save.code);
-  card('<h1>Tower and Approach</h1><p>Land arrivals and send departures on their way. Drag from a plane to steer it, drag the map to move and pinch to zoom. Some arrivals will declare an emergency. Fly too low over high ground and you will lose the aircraft.</p><p><b>Arrivals:</b> into the green strip, 200 knots or less, then Clear to land.<br><b>Departures:</b> press Take off, climb to 6000 feet and leave the radar at their blue exit.</p>'+
-    Object.keys(DATA).map(c=>'<button data-c="'+c+'">'+DATA[c].name+' (shift '+(save.shift[c]||1)+')</button>').join('')+'<button class="alt" id="maps">'+(localStorage.getItem('towermaps')?'Maps saved. Ready for offline':'Save maps for offline')+'</button><p style="font-size:11px;color:var(--dim)">Imagery: Sentinel-2 cloudless by EOX. Terrain: Mapzen tiles on AWS. Map: Natural Earth. Runways and beacons: OurAirports. Flights are made up.</p>');
+  card('<h1>Tower and Approach</h1><p>Land arrivals and send departures on their way. Drag from a plane to steer it, drag the map to move and pinch to zoom. Some arrivals will declare an emergency. Steer round the storms. Fly too low over high ground and you will lose the aircraft.</p><p><b>Arrivals:</b> into the green strip, 200 knots or less, then Clear to land.<br><b>Departures:</b> press Take off, climb to 6000 feet and leave the radar at their blue exit.</p>'+
+    Object.keys(DATA).map(c=>'<button data-c="'+c+'">'+DATA[c].name+' (shift '+(save.shift[c]||1)+')</button>').join('')+'<button class="alt" id="maps">'+(localStorage.getItem('towermaps2')?'Maps saved. Ready for offline':'Save maps for offline')+'</button><p style="font-size:11px;color:var(--dim)">Imagery: NASA GIBS (Landsat WELD), Sentinel-2 cloudless by EOX when online. Terrain: Mapzen tiles on AWS. Map: Natural Earth. Runways and beacons: OurAirports. Flights are made up.</p>');
   $('maps').onclick=()=>saveMaps($('maps'));
-  for(const b of document.querySelectorAll('[data-c]'))b.onclick=()=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}save.code=b.dataset.c;store();use(save.code);newShift();$('cover').hidden=true;hud()};
+  for(const b of document.querySelectorAll('[data-c]'))b.onclick=()=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();speechSynthesis.speak(new SpeechSynthesisUtterance(''))}catch(e){}save.code=b.dataset.c;store();use(save.code);newShift();$('cover').hidden=true;hud()};
 }
 function start(data){
   addEventListener('resize',size);new ResizeObserver(size).observe(cv);size();
