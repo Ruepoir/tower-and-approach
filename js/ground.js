@@ -8,7 +8,7 @@ function buildField(el){
   const onRunway=pt=>AP.runways.findIndex(r=>{const u=[(r.he[0]-r.le[0])/r.len,(r.he[1]-r.le[1])/r.len],dx=pt[0]-r.le[0],dy=pt[1]-r.le[1],a=dx*u[0]+dy*u[1];return a>-20*M&&a<r.len+20*M&&Math.abs(dy*u[0]-dx*u[1])<Math.max(r.w/2,22*M)+8*M});
   for(const e of el){
     if(e.k==='taxiway'||e.k==='taxilane'||e.k==='runway'){
-      if(e.k!=='runway')F.taxi.push({ref:e.ref,p:e.p.map(P)});
+      if(e.k!=='runway')F.taxi.push({ref:e.ref,lane:e.k==='taxilane',p:e.p.map(P)});
       for(let i=1;i<e.p.length;i++){const a=node(e.p[i-1]),b=node(e.p[i]),d=dist(F.nodes[a],F.nodes[b]),ref=e.k==='runway'?'':e.ref,rw=e.k==='runway';
         F.adj[a].push({to:b,d,ref,rw});F.adj[b].push({to:a,d,ref,rw})}
     }else if(e.k==='apron'||e.k==='terminal'||e.k==='hangar'){if(e.p.length>2)F.areas.push({k:e.k,ref:e.k==='terminal'?e.ref:'',p:e.p.map(P)})}
@@ -22,10 +22,12 @@ function buildField(el){
   F.main=[];for(let i=0;i<F.nodes.length;i++)if(seen[i]===best)F.main.push(i);
   const nearest=(p,off)=>{let b=-1,bd=9;for(const i of F.main){if(off&&F.rwOf[i]>=0)continue;const d=dist(F.nodes[i],p);if(d<bd){bd=d;b=i}}return[b,bd]};
   F.nearest=nearest;
-  let stands=F.stands.filter(s=>!s.gate);if(stands.length<6)stands=F.stands;
-  F.parks=[];for(const s of stands){const[n,d]=nearest(s.p,true);if(n>=0&&d<120*M&&!F.parks.some(q=>dist(q.p,s.p)<45*M))F.parks.push({ref:s.ref||String(F.parks.length+1),p:s.p,n})}
-  // airports with no mapped stands: park on dead ends of the taxiways
-  if(F.parks.length<8)for(const i of F.main){if(F.adj[i].length===1&&F.rwOf[i]<0&&!F.parks.some(q=>dist(q.p,F.nodes[i])<60*M))F.parks.push({ref:'P'+(F.parks.length+1),p:F.nodes[i],n:i})}
+  // a stand must be off the taxiways. Lead-in lines can be drawn either way round, so take the end farthest from them
+  const segDist=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p[0]-a[0]-dx*t,p[1]-a[1]-dy*t)};
+  const clearance=p=>{let m=9;for(const t of F.taxi){const need=t.lane?18*M:38*M;for(let i=1;i<t.p.length;i++)m=Math.min(m,segDist(p,t.p[i-1],t.p[i])-need)}return m};
+  const usable=list=>{const out=[];for(const s of list){const ends=[s.pts[0],s.pts[s.pts.length-1]].map(p=>({p,c:clearance(p)})).sort((a,b)=>b.c-a.c)[0];
+    if(ends.c<0)continue;const[n,d]=nearest(ends.p,true);if(n>=0&&d<150*M&&!out.some(q=>dist(q.p,ends.p)<45*M))out.push({ref:s.ref||String(out.length+1),p:ends.p,n})}return out};
+  F.parks=usable(F.stands.filter(s=>!s.gate));if(F.parks.length<6)F.parks=usable(F.stands);
   return F;
 }
 function route(from,to,avoid){
