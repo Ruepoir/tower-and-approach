@@ -69,7 +69,7 @@ async function start(a,pos){
   S={pos,t:0,planes:[],replies:[],log:[],warned:{},errors:0,score:0,done:0,made:0,total:L.total,max:L.max+(pos==='gnd'?1:0),gap:L.gap,sos:opts.level>1?3+Math.random()*4|0:-1,runwayBusy:0,alarm:0,speed:1,paused:false,over:false,sel:null,arr:r.arr,dep:r.dep,wind:r.wind,atis:rnd('ABCDEFGHJKLMNPQRSTUVWXYZ')};
   opts.last={icao:a.icao,pos};saveOpts();
   terrain();if(pos==='app'||pos==='dep')airStart();
-  screen.hidden=true;$('game').hidden=false;$('radio').replaceChildren();$('fast').textContent='1x';
+  screen.hidden=true;$('game').hidden=false;enter3d(false);reset3d();$('history').hidden=true;$('pause').className='';following=false;followUI();$('radio').replaceChildren();$('fast').textContent='1x';
   layer='Radar';$('layer').textContent=layer;$('credit').textContent='';
   size();recentre();
   if(pos==='gnd')gndStart();
@@ -90,7 +90,7 @@ let panelKey='',stripKey='',menu=null;
 const HEADINGS=Array.from({length:36},(_,i)=>(i+1)*10);
 function btn(label,act,cls='',dis=false){return{label,act,cls,dis}}
 function grid(buttons,cls=''){const wrap=document.createElement('div');wrap.className='grid '+cls;
-  for(const b of buttons){const e=document.createElement('button');e.textContent=b.label;e.className=b.cls;e.disabled=b.dis;e.onclick=()=>{b.act();beep(440,.04);panelKey='';panel()};wrap.append(e)}return wrap}
+  for(const b of buttons){const e=document.createElement('button');e.innerHTML=cls?esc(b.label):iconFor(b.label)+esc(b.label);e.className=b.cls;e.disabled=b.dis;e.onclick=()=>{b.act();beep(440,.04);panelKey='';panel()};wrap.append(e)}return wrap}
 const open_=(name,data={})=>()=>{menu={name,...data}};
 const done_=fn=>()=>{fn();menu=null};
 function pickers(p){
@@ -111,22 +111,24 @@ function actions(p){
   const C=(l,fn,cls,dis)=>btn(l,()=>AIR[fn](p),cls,dis);
   if(S.pos!=='gnd'){
     const vector=[btn('Heading',open_('hdg')),btn(S.pos==='app'?'Descend / climb':'Climb / descend',open_('alt')),btn('Speed',open_('spd')),btn('Direct to',open_('direct')),btn('Intercept radial',open_('rad')),btn('Hold at',open_('hold'))];
-    if(p.kind==='arr')return[...vector,C(p.mode==='ils'?'Established ILS':'Cleared ILS '+S.arr.id,'ils','go',p.mode==='ils'),C('Cleared to land','land','go',p.mode!=='ils'||p.landing),C('Contact Tower','contact','',p.mode!=='ils'||p.tower),C('Go around','around','warn'),C('Squawk ident','ident'),C('Say intentions','say')];
+    const quick=[btn('Turn left 20°',()=>AIR.turnBy(p,-20)),btn('Turn right 20°',()=>AIR.turnBy(p,20)),C('Present heading','present'),btn('Orbit left',()=>AIR.orbit(p,'L')),btn('Orbit right',()=>AIR.orbit(p,'R')),C('Level off now','level'),C('Normal speed','normal'),C('Minimum speed','minspd')];
+    if(p.kind==='arr')return[...vector,C(p.mode==='ils'?'Established ILS':'Cleared ILS '+S.arr.id,'ils','go',p.mode==='ils'),C('Cleared to land','land','go',p.mode!=='ils'||p.landing),C('Contact Tower','contact','',p.mode!=='ils'||p.tower),C('Go around','around','warn'),...quick,C('Cleared visual '+S.arr.id,'visual','',p.mode==='ils'),C('Final approach speed','apspd'),C('Cancel approach','cancel','warn',p.mode!=='ils'),C('Traffic information','traffic'),C('Squawk ident','ident'),C('Say intentions','say')];
     if(p.state==='hold')return[C('Line up and wait','lineup','go'),C('Cleared for takeoff','takeoff','go'),C('Say intentions','say')];
     if(p.state==='lineup')return[C('Cleared for takeoff','takeoff','go'),C('Say intentions','say')];
     if(p.state==='roll')return[C('Stop takeoff','abort','warn')];
     if(p.state==='abort')return[];
-    return[btn('Resume to '+p.exit,()=>AIR.resume(p),'go'),...vector,C('Contact Centre','contact','go'),C('Squawk ident','ident'),C('Say intentions','say')];
+    return[btn('Resume to '+p.exit,()=>AIR.resume(p),'go'),...vector,C('Contact Centre','contact','go'),...quick,C('Traffic information','traffic'),C('Squawk ident','ident'),C('Say intentions','say')];
   }
   const G=(l,fn,cls,dis)=>btn(l,()=>GND[fn](p),cls,dis);
   const taxiName=p.kind==='dep'?'Taxi to runway '+S.dep.id:p.stand?'Taxi to stand '+p.stand:'Taxi to stand';
   if(p.gone)return[];
+  const pace=[G(p.pace>1?'Normal taxi speed':'Expedite taxi','expedite'),G(p.pace<1?'Resume speed':'Slow taxi','slow'),G('Say position','report')];
   if(p.stage==='gate')return[G('Approve pushback','push','go')];
   if(p.stage==='landing')return[];
   if(p.stage==='push')return[p.held?G('Continue pushback','cont','go'):G('Hold position','hold','warn')];
   if(p.stage==='pushed'||p.stage==='vacated')return[G(taxiName,'taxi','go',p.kind==='arr'&&!p.stand),btn('Taxi via...',open_('via')),...(p.kind==='arr'?[btn('Change stand',open_('stand'))]:[])];
   if(p.stage==='ready')return[G('Contact Tower','tower','go'),btn('Taxi via...',open_('via'))];
-  return[...(p.stage==='short'?[G('Cross runway','cross','go')]:[]),p.held?G('Continue taxi','cont','go'):G('Hold position','hold','warn'),btn('Give way to...',open_('give')),G('Find another route','back'),btn('Taxi via...',open_('via')),...(p.kind==='arr'?[btn('Change stand',open_('stand'))]:[]),...(p.give?[G('Stop giving way','cont')]:[])];
+  return[...(p.stage==='short'?[G('Cross runway','cross','go')]:[]),p.held?G('Continue taxi','cont','go'):G('Hold position','hold','warn'),btn('Give way to...',open_('give')),...pace,G('Find another route','back'),btn('Taxi via...',open_('via')),...(p.kind==='arr'?[btn('Change stand',open_('stand'))]:[]),...(p.give?[G('Stop giving way','cont')]:[])];
 }
 function panel(){
   if(!S)return;const p=sel();
@@ -149,8 +151,16 @@ function strips(){
     return`<button data-id="${p.id}" class="${p.kind==='dep'?'dep ':''}${p.id===S.sel?'on ':''}${bad?'bad':p.call?'call':''}">${p.id}<br>${p.type} ${sub}</button>`}).join('');
   if(html!==stripKey){stripKey=html;$('strips').innerHTML=html}
 }
-$('strips').onclick=e=>{const b=e.target.closest('button');if(!b||!S)return;S.sel=b.dataset.id;menu=null;const p=sel();
-  if(p&&(px(p.x)<0||px(p.x)>W||py(p.y)<0||py(p.y)>H))C=[p.x,p.y]};
+$('strips').onclick=e=>{const b=e.target.closest('button');if(b&&S)select(b.dataset.id)};
+// picking an aircraft centres on it and, with Follow on, keeps it centred
+let following=false;
+function select(id){S.sel=id;menu=null;const p=sel();if(!p)return;if(opts.follow!==false){following=true;C=[p.x,p.y];cam.yaw=0;cam.target=null}panelKey='';stripKey=''}
+function followUI(){$('follow').className=opts.follow!==false?'on':''}
+$('follow').onclick=()=>{opts.follow=opts.follow===false;saveOpts();followUI();following=opts.follow!==false};
+$('next').onclick=()=>{if(!S)return;const list=S.planes.filter(p=>!p.gone&&(p.call||p.sos||p.blocked>14));const all=list.length?list:S.planes.filter(p=>!p.gone);if(!all.length)return;select(all[(all.findIndex(p=>p.id===S.sel)+1)%all.length].id)};
+$('b3d').onclick=()=>enter3d(!mode3d);$('cambtn').onclick=nextCam;
+$('radio').onclick=()=>{const h=$('history');h.hidden=!h.hidden;if(!h.hidden){h.replaceChildren(...(S?.history||[]).map(m=>{const e=document.createElement('div');e.textContent=m.t;if(m.cls)e.className=m.cls;return e}));h.scrollTop=h.scrollHeight}};
+$('history').onclick=()=>$('history').hidden=true;
 
 // ---------- view and touch ----------
 function size(){const r=cv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);if(!r.width)return;W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0)}
@@ -167,26 +177,29 @@ const touches=new Map();let drag=null,pinch=null;
 const at=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
 const two=()=>{const[a,b]=[...touches.values()];return{d:Math.hypot(a.x-b.x,a.y-b.y),x:(a.x+b.x)/2,y:(a.y+b.y)/2}};
 cv.addEventListener('pointerdown',e=>{if(!S)return;const t=at(e);touches.set(e.pointerId,t);try{cv.setPointerCapture(e.pointerId)}catch(_){}
-  if(touches.size===2){drag=null;pinch=two();return}
+  if(touches.size===2){drag=null;following=false;pinch=two();return}
   let best=null,bd=28;for(const p of S.planes){const d=Math.hypot(px(p.x)-t.x,py(p.y)-t.y);if(d<bd&&!p.gone){bd=d;best=p}}
-  if(best){S.sel=best.id;menu=null}
+  if(best){S.sel=best.id;menu=null;if(opts.follow!==false)following=true}else following=false;
   drag={x:t.x,y:t.y,sx:t.x,sy:t.y,moved:false,plane:S.pos!=='gnd'&&best&&(best.kind==='arr'||best.state==='air')?best:null}});
 cv.addEventListener('pointermove',e=>{if(!touches.has(e.pointerId))return;const t=at(e);touches.set(e.pointerId,t);
   if(pinch&&touches.size===2){const n=two();C=[C[0]-(n.x-pinch.x)/K,C[1]-(n.y-pinch.y)/K];zoomAt(K*n.d/(pinch.d||1),n.x,n.y);pinch=n;return}
   if(!drag)return;const dx=t.x-drag.x,dy=t.y-drag.y;Object.assign(drag,t);
-  if(!drag.moved&&Math.hypot(t.x-drag.sx,t.y-drag.sy)>(drag.plane?26:6))drag.moved=true;
+  if(!drag.moved&&Math.hypot(t.x-drag.sx,t.y-drag.sy)>(drag.plane?26:6)){drag.moved=true;following=false}
   if(!drag.plane&&drag.moved){C=[C[0]-dx/K,C[1]-dy/K];zoomAt(K,W/2,H/2)}});
 function lift(e){touches.delete(e.pointerId);if(touches.size<2)pinch=null;
   if(e.type==='pointerup'&&drag&&drag.plane&&drag.moved&&S&&S.planes.includes(drag.plane)){const p=drag.plane;AIR.hdg(p,Math.round(bearing(drag.x-px(p.x),drag.y-py(p.y))/10)*10)}
   drag=null}
 cv.addEventListener('pointerup',lift);cv.addEventListener('pointercancel',lift);
 cv.addEventListener('wheel',e=>{e.preventDefault();const t=at(e);zoomAt(K*Math.exp(-e.deltaY/400),t.x,t.y)},{passive:false});
-$('zin').onclick=()=>zoomAt(K*1.8,W/2,H/2);$('zout').onclick=()=>zoomAt(K/1.8,W/2,H/2);$('centre').onclick=recentre;
+const zoomBtn=f=>{if(!mode3d)return zoomAt(K*f,W/2,H/2);if(cam.mode==='orbit'||cam.mode==='chase')cam.dist=Math.max(60,Math.min(40000,cam.dist/f));else cam.fov=Math.max(8,Math.min(110,cam.fov/f))};
+$('zin').onclick=()=>zoomBtn(1.8);$('zout').onclick=()=>zoomBtn(1/1.8);$('centre').onclick=()=>{following=false;recentre();if(mode3d){cam.mode='orbit';cam.dist=S.pos==='gnd'?2600:9000;cam.pitch=.7;cam.yaw=0;$('cambtn').textContent='Orbit'}};
 $('layer').onclick=()=>{layer={Radar:'Satellite',Satellite:'Height',Height:'Radar'}[layer];$('layer').textContent=layer;$('credit').textContent=layer==='Satellite'?(HI[AP.cc]?'Aerial: '+HI[AP.cc].by+' · ':'')+'NASA GIBS · Sentinel-2 cloudless by EOX':layer==='Height'?'Mapzen terrain':'© OpenStreetMap'};
-$('fast').onclick=()=>{S.speed=S.speed===1?2:1;$('fast').textContent=S.speed+'x'};
-function pause(){if(!S||S.over||S.paused)return;S.paused=true;window.speechSynthesis?.cancel();
-  show('<h1>Paused</h1>'+big('data-go','Resume','','go')+big('data-home','End shift and go home',''));on('[data-go]',()=>{S.paused=false;screen.hidden=true});on('[data-home]',home)}
-$('pause').onclick=pause;$('quit').onclick=pause;
+$('fast').onclick=()=>{S.speed=S.speed===1?2:S.speed===2?4:1;$('fast').textContent=S.speed+'x'};
+function pause(){if(!S||S.over)return;S.paused=true;window.speechSynthesis?.cancel();
+  show('<h1>Paused</h1>'+big('data-go','Resume','','go')+big('data-freeze','Look around while paused','Time is frozen but you can still give instructions')+big('data-labels','3D labels: '+(opts.labels===false?'off':'on'),'Tap to change')+big('data-voice','Pilot voices: '+(opts.voice?'on':'off'),'Tap to change')+big('data-home','End shift and go home',''));
+  on('[data-go]',()=>{S.paused=false;$('pause').className='';screen.hidden=true});on('[data-freeze]',()=>{$('pause').className='go';screen.hidden=true});on('[data-home]',home);
+  on('[data-labels]',()=>{opts.labels=opts.labels===false;saveOpts();pause()});on('[data-voice]',()=>{opts.voice=!opts.voice;saveOpts();pause()})}
+$('pause').onclick=()=>{if(S&&S.paused){S.paused=false;$('pause').className=''}else pause()};$('quit').onclick=pause;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 
 // ---------- the loop ----------
@@ -201,10 +214,12 @@ function step(dt){
 let last=0;
 function loop(t){
   const dt=Math.min(.1,(t-last)/1000||0);last=t;
+  if(S&&S.paused&&!S.over){S.replies=S.replies.filter(r=>{log(r.t,'pilot',r.id);return false})}
   if(S&&!S.paused&&!S.over&&screen.hidden){for(let i=0;i<S.speed&&S&&!S.over;i++)step(dt)}
   if(S&&!$('game').hidden){
-    drawBackground();drawAirport();(S.pos==='gnd'?gndDraw:airDraw)();
-    if(drag&&drag.plane&&drag.moved){const p=drag.plane;g.strokeStyle='#fff';g.setLineDash([6,5]);g.beginPath();g.moveTo(px(p.x),py(p.y));g.lineTo(drag.x,drag.y);g.stroke();g.setLineDash([]);g.fillStyle='#fff';g.fillText(hd(bearing(drag.x-px(p.x),drag.y-py(p.y))),drag.x+10,drag.y-10)}
+    if(following&&!drag&&!pinch){const f=sel();if(f)C=[f.x,f.y]}
+    if(mode3d){if(screen.hidden)draw3d()}else{drawBackground();drawAirport();(S.pos==='gnd'?gndDraw:airDraw)();}
+    if(!mode3d&&drag&&drag.plane&&drag.moved){const p=drag.plane;g.strokeStyle='#fff';g.setLineDash([6,5]);g.beginPath();g.moveTo(px(p.x),py(p.y));g.lineTo(drag.x,drag.y);g.stroke();g.setLineDash([]);g.fillStyle='#fff';g.fillText(hd(bearing(drag.x-px(p.x),drag.y-py(p.y))),drag.x+10,drag.y-10)}
     if(!S.over){$('hud').innerHTML=`${AP.icao} ${POS[S.pos].name}  ${S.done}/${S.total}  ${S.errors} err<br>wind ${hd(S.wind[0])}/${S.wind[1]}  ${S.pos==='app'?'ILS '+S.arr.id:'RWY '+S.dep.id}`;panel();strips()}
   }
   requestAnimationFrame(loop);

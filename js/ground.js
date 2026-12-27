@@ -15,6 +15,7 @@ function buildField(el){
     else if(e.k==='parking_position'||e.k==='gate')F.stands.push({ref:e.ref,gate:e.k==='gate',p:P(e.p[e.p.length-1]),pts:e.p.map(P)});
     else if(e.k==='holding_position'&&e.p.length===1)F.holds.push(P(e.p[0]));
   }
+  const tw=el.find(e=>e.k==='control_tower'||e.k==='tower');if(tw)F.tower=P(tw.p[0]);
   F.rwOf=F.nodes.map(onRunway);
   // keep only the biggest connected piece of the network
   const seen=new Int32Array(F.nodes.length).fill(-1);let best=-1,bestN=0;
@@ -111,6 +112,9 @@ const GND={
     const to=p.kind==='dep'?'holding point runway '+S.dep.id:'stand '+p.stand,v=via(path).join(', ');
     tx_(p,'taxi to '+to+(v?' via '+v:''),'Taxi '+to+(v?' via '+v:''))},
   stand(p,ref){const s=AP.field.parks.find(s=>s.ref===ref);p.stand=ref;p.goal=s.n;p.spot=s.p;GND.taxi(p)},
+  expedite(p){p.pace=p.pace===1.4?1:1.4;tx_(p,p.pace>1?'expedite taxi':'taxi normal speed',p.pace>1?'Expediting':'Normal speed')},
+  slow(p){p.pace=p.pace===.55?1:.55;tx_(p,p.pace<1?'slow your taxi':'taxi normal speed',p.pace<1?'Slowing down':'Normal speed')},
+  report(p){log(p.id+', say position.');const n=p.pts?.[p.i];const way=AP.field.taxi.find(t=>t.ref&&t.p.some(q=>dist(q,[p.x,p.y])<80*M));S.replies.push({at:S.t+1.2,id:p.id,t:p.id+', '+(way?'on '+way.ref:p.stage==='gate'?'at stand '+p.stand:'on the taxiway')+', '+(p.spd>1?Math.round(p.spd)+' knots':'stationary')+'.'})},
   hold(p){p.held=true;tx_(p,'hold position','Holding position')},
   cont(p){p.held=false;p.give=null;p.call=false;tx_(p,'continue taxi','Continuing')},
   cross(p){const s=p.stops.find(s=>!s.ok);if(!s)return;s.ok=true;p.held=false;p.call=false;p.moving=true;p.stage='taxi';const r=AP.runways[s.rw],name=r.ends[0].id+'/'+r.ends[1].id;
@@ -143,6 +147,7 @@ function gndStep(dt){
       if(block){p.spd=0;p.blocked=(p.blocked||0)+dt;if(p.blocked>14&&!p.call){p.call=true;pilot(p,p.id+', we are stuck behind traffic. Request instructions.',true)}continue}
       p.blocked=0;
     }
+    if(p.stage==='taxi'&&p.pace)want*=p.pace;
     p.spd+=Math.sign(want-p.spd)*Math.min(Math.abs(want-p.spd),(p.stage==='landing'?12:5)*gt);
     let move=p.spd/3600*gt;
     while(move>0&&p.i<p.pts.length){

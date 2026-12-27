@@ -1,5 +1,5 @@
 const C='tower-v1';   // saved maps live in this cache too: keep the name across updates
-const APP=['./','index.html','icon.png','manifest.json','css/style.css','js/types.js','js/core.js','js/map.js','js/air.js','js/ground.js','js/ui.js','data/airports.json','data/coast.json'];
+const APP=['./','index.html','icon.png','manifest.json','css/style.css','js/types.js','js/core.js','js/map.js','js/air.js','js/ground.js','js/ui.js','js/icons.js','js/models.js','js/view3d.js','js/vendor/three.min.js','data/airports.json','data/coast.json'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(APP)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;

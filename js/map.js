@@ -35,11 +35,11 @@ function tilesFor(a){
 async function fetchOSM(a){
   const la=[],lo=[];for(const r of a.rw){la.push(r[2],r[4]);lo.push(r[3],r[5])}
   const box=[Math.min(...la)-.018,Math.min(...lo)-.028,Math.max(...la)+.018,Math.max(...lo)+.028].map(v=>v.toFixed(4)).join(',');
-  const q=`[out:json][timeout:60];(nwr["aeroway"](${box});way["building"~"terminal|hangar"](${box}););out tags geom;`;
+  const q=`[out:json][timeout:60];(nwr["aeroway"](${box});way["building"~"terminal|hangar"](${box});nwr["man_made"="tower"]["tower:type"~"control|air_traffic"](${box}););out tags geom;`;
   let err;
   for(const host of['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
     try{const r=await fetch(host,{method:'POST',body:new URLSearchParams({data:q})});if(!r.ok)throw new Error(r.status);
-      const j=await r.json();const el=j.elements.map(e=>{const t=e.tags||{},k=t.aeroway||(t.building==='terminal'?'terminal':'hangar');
+      const j=await r.json();const el=j.elements.map(e=>{const t=e.tags||{},k=t.man_made==='tower'?'control_tower':t.aeroway||(t.building==='terminal'?'terminal':'hangar');
         let pts=e.geometry?e.geometry.map(p=>[p.lat,p.lon]):e.lat!==undefined?[[e.lat,e.lon]]:(e.members||[]).filter(m=>m.role==='outer'&&m.geometry).flatMap(m=>m.geometry.map(p=>[p.lat,p.lon]));
         return{k,ref:t.ref||t.name||'',p:pts}}).filter(e=>e.p.length);
       if(el.length)return el;throw new Error('empty')}catch(e){err=e}
@@ -157,12 +157,15 @@ function drawPlane(type,x,y,h,col){
   const r=Math.max(K<200?base:6,T.span/2*M*K);
   g.save();g.translate(x,y);g.rotate(h*Math.PI/180);g.scale(r,r);g.fillStyle=col;g.strokeStyle='#000a';g.lineWidth=1.2/r;
   const poly=pts=>{g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath();g.stroke();g.fill()};
-  const half=s.len,f=s.f;
-  poly([...s.wing,...s.wing.slice().reverse().map(p=>[-p[0],p[1]])]);
-  poly([[0,half-.3],[s.tail,half-.02],[s.tail,half+.06],[0,half-.06],[-s.tail,half+.06],[-s.tail,half-.02]]);
-  for(const [ex,ey] of s.eng||[])for(const d of[-1,1])poly([[d*ex-.07,ey-.16],[d*ex+.07,ey-.16],[d*ex+.06,ey+.14],[d*ex-.06,ey+.14]]);
-  for(const ex of s.prop||[])for(const d of ex?[-1,1]:[1]){const cy=ex?-.3:-half;if(ex)poly([[d*ex-.07,cy],[d*ex+.07,cy],[d*ex+.06,0],[d*ex-.06,0]]);g.fillRect(d*ex-.26,cy-.04,.52,.05)}
-  g.beginPath();g.moveTo(0,-half);g.quadraticCurveTo(f,-half,f,-half+.25);g.lineTo(f,half-.35);g.lineTo(0,half);g.lineTo(-f,half-.35);g.lineTo(-f,-half+.25);g.quadraticCurveTo(-f,-half,0,-half);g.stroke();g.fill();
+  const half=s.len,f=s.f,[w0,w1,w2,w3]=s.wing;
+  const shape=fn=>{g.beginPath();fn();g.closePath();g.stroke();g.fill()};
+  // swept wings with rounded tips
+  for(const d of[-1,1])shape(()=>{g.moveTo(0,w0[1]);g.lineTo(d*w1[0]*.96,w1[1]-.02);g.quadraticCurveTo(d*1.03,w1[1],d*w2[0],w2[1]);g.quadraticCurveTo(d*.45,(w2[1]+w3[1])/2-.03,0,w3[1])});
+  for(const d of[-1,1])shape(()=>{g.moveTo(0,half-.34);g.lineTo(d*s.tail,half-.03);g.lineTo(d*s.tail,half+.07);g.lineTo(0,half-.07)});
+  for(const [ex,ey] of s.eng||[])for(const d of[-1,1])shape(()=>g.ellipse(d*ex,ey,.075,.17,0,0,7));
+  for(const ex of s.prop||[])for(const d of ex?[-1,1]:[1]){const cy=ex?-.3:-half;if(ex)shape(()=>g.ellipse(d*ex,-.1,.07,.22,0,0,7));g.fillRect(d*ex-.28,cy-.035,.56,.045)}
+  shape(()=>{g.moveTo(0,-half);g.bezierCurveTo(f*.75,-half,f,-half+.18,f,-half+.34);g.lineTo(f,half-.42);g.quadraticCurveTo(f*.6,half-.05,0,half+.02);g.quadraticCurveTo(-f*.6,half-.05,-f,half-.42);g.lineTo(-f,-half+.34);g.bezierCurveTo(-f,-half+.18,-f*.75,-half,0,-half)});
+  if(r>9){g.fillStyle='#0a1a22';g.beginPath();g.ellipse(0,-half+.19,f*.62,.05,0,0,7);g.fill()}
   g.restore();
   return r;
 }

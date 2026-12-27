@@ -82,6 +82,18 @@ const AIR={
     tx_(p,'wind '+hd(S.wind[0])+' at '+S.wind[1]+', runway '+S.dep.id+', cleared for takeoff','Cleared for takeoff '+S.dep.id)},
   abort(p){if(p.spd>110){log(p.id+': Too fast to stop, continuing.','bad',p.id);return}p.state='abort';tx_(p,'stop immediately, I say again, stop immediately','Stopping')},
   resume(p){p.mode='direct';p.fix=p.exit;tx_(p,'resume own navigation, direct '+p.exit,'Own navigation, direct '+p.exit)},
+  turnBy(p,d){AIR.hdg(p,Math.round((p.th+d)/10)*10,d<0?'L':'R')},
+  present(p){p.mode='hdg';p.ils=null;p.turn=null;p.th=norm(Math.round(p.h/5)*5);tx_(p,'fly present heading','Present heading')},
+  orbit(p,dir){p.mode='orbit';p.ils=null;p.turn=null;p.orbit={dir,left:360};tx_(p,'make one '+(dir==='R'?'right':'left')+' hand orbit','One orbit '+(dir==='R'?'right':'left'))},
+  level(p){p.talt=Math.round(p.alt/100)*100;tx_(p,'stop '+(p.alt<p.talt?'climb':'climb and descent')+', maintain '+altText(p.talt),'Level at '+altText(p.talt))},
+  normal(p){p.tspd=Math.min(TYPES[p.type].vmax,250);tx_(p,'resume normal speed','Normal speed')},
+  minspd(p){p.tspd=TYPES[p.type].vmin;tx_(p,'reduce to minimum clean speed','Minimum speed '+p.tspd)},
+  apspd(p){p.tspd=TYPES[p.type].vapp+30;tx_(p,'reduce final approach speed','Speed '+p.tspd)},
+  visual(p){const r=rel(p,S.arr);if(r.along<1.5||r.along>12||Math.abs(r.cross)>6||agl(p)>3500){log(p.id+', report the airfield in sight.');S.replies.push({at:S.t+1.2,id:p.id,t:'Negative, not from here, '+p.id+'.'});return}p.mode='ils';p.ils=S.arr.id;p.turn=null;tx_(p,'cleared visual approach runway '+S.arr.id,'Cleared visual '+S.arr.id)},
+  cancel(p){p.mode='hdg';p.ils=null;p.landing=false;p.asked=false;p.th=norm(Math.round(p.h/10)*10);p.talt=Math.max(p.talt,ceil500(AP.elev+3000));tx_(p,'cancel approach clearance, maintain '+altText(p.talt)+', fly heading '+hd(p.th),'Approach cancelled, heading '+hd(p.th))},
+  traffic(p){const o=S.planes.filter(q=>q!==p&&q.state!=='hold').sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0];
+    if(!o){log(p.id+', no known traffic.');return}const clock=Math.round(norm(bearing(o.x-p.x,o.y-p.y)-p.h)/30)||12;
+    log(p.id+', traffic '+clock+" o'clock, "+Math.round(Math.hypot(o.x-p.x,o.y-p.y))+' miles, '+TYPES[o.type].name+', '+altText(o.alt)+'.');S.replies.push({at:S.t+1.5,id:p.id,t:'Traffic in sight, '+p.id+'.'})},
   contact(p){
     if(p.kind==='dep'){const ex=fixAt(p.exit),d=Math.hypot(p.x-ex.x,p.y-ex.y),out=Math.hypot(p.x,p.y);
       if(agl(p)<5500||out<13){log(p.id+': Negative, too early for Centre. Climb us and get us further out.','bad',p.id);return}
@@ -98,6 +110,7 @@ function steer(p,gt){
     else{if(!p.leg){want=bearing(f.x-p.x,f.y-p.y);if(d<.7){p.leg=1;p.axis=p.h;p.timer=0}}
       else if(p.leg===1){want=norm(p.axis+180);p.turn=Math.abs(diff(p.h,want))>5?'R':null;if(!p.turn){p.timer+=gt;if(p.timer>55)p.leg=2}}
       else{want=bearing(f.x-p.x,f.y-p.y);p.turn=Math.abs(diff(p.h,want))>40?'R':null;if(d<.7){p.leg=1;p.timer=0;p.axis=p.h}}}}
+  else if(p.mode==='orbit'){const o=p.orbit,step=3*gt;o.left-=step;p.turn=null;want=norm(p.h+(o.dir==='R'?1:-1)*Math.min(90,o.left));if(o.left<=0){p.mode='hdg';p.th=p.h;want=p.h}}
   else if(p.mode==='radial'){const f=fixAt(p.fix),crs=p.inb?norm(p.radial+180):p.radial,u=vec(crs),dx=p.x-f.x,dy=p.y-f.y,off=dx*-u[1]+dy*u[0];
     want=norm(crs-Math.max(-45,Math.min(45,off*35)));
     if(p.inb&&Math.hypot(dx,dy)<.6){p.mode='hdg';p.th=p.h}}

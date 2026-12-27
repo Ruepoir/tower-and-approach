@@ -13,18 +13,24 @@
 <div id="game" hidden>
   <header><button id="quit">Menu</button><div id="hud"></div><button id="fast">1x</button><button id="pause">&#10073;&#10073;</button></header>
   <div id="map"><canvas id="radar"></canvas>
+    <canvas id="view3d" hidden></canvas><div id="labels" hidden></div>
     <div id="strips"></div>
-    <div id="tools"><button id="zin">+</button><button id="zout">&minus;</button><button id="centre">&#9678;</button><button id="layer">Radar</button></div>
+    <div id="tools"><button id="b3d">3D</button><button id="cambtn" hidden>Orbit</button><button id="follow">Follow</button><button id="next">Next call</button><button id="zin">+</button><button id="zout">&minus;</button><button id="centre">&#9678;</button><button id="layer">Radar</button></div>
     <div id="credit"></div>
+    <div id="history" hidden></div>
   </div>
   <div id="radio" aria-live="polite"></div>
   <div id="panel"></div>
 </div>
 <div id="screen"></div>
+<script src="js/vendor/three.min.js"></script>
 <script src="js/types.js"></script>
 <script src="js/core.js"></script>
 <script src="js/map.js"></script>
 <script src="js/air.js"></script>
 <script src="js/ground.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/models.js"></script>
+<script src="js/view3d.js"></script>
 <script src="js/ui.js"></script>
 </body></html>

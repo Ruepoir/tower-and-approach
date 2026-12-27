@@ -1,0 +1,8 @@
+"use strict";
+// small line icons for the command buttons
+const ICON={hdg:'M12 3a9 9 0 1 0 9 9M12 7v5l5-5M21 3v5h-5',alt:'M7 20V4M3 8l4-4 4 4M17 4v16M13 16l4 4 4-4',spd:'M4 18a9 9 0 1 1 16 0M12 15l4-6',direct:'M4 20 20 4M9 4h11v11',rad:'M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M12 2v6M12 16v6M2 12h6M16 12h6',hold:'M8 6h8a6 6 0 0 1 0 12H8A6 6 0 0 1 8 6M11 3l-3 3 3 3',land:'M3 21h18M3 6l5 7 12 4c2 0 1-3-1-3l-5-2-5-8v6L6 9 5 6z',takeoff:'M3 21h18M3 11l5 4 12-4c2-1 0-4-2-3l-4 2-7-4 3 6-4 1-2-2z',radio:'M5 10h14v10H5zM8 10l9-7M9 15h.01M13 14h3M13 17h3',ident:'M12 12h.01M8 8a6 6 0 0 0 0 8M16 8a6 6 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14',stop:'M8 3h8l5 5v8l-5 5H8l-5-5V8z',go:'M6 4l14 8-14 8z',push:'M20 12H6M11 6l-6 6 6 6M22 6v12',route:'M5 19a2 2 0 1 0 0-.1M19 5a2 2 0 1 0 0-.1M7 19h9a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h9',cross:'M7 3v18M17 3v18M2 12h20M18 8l4 4-4 4',warn:'M12 3 2 21h20zM12 10v5M12 18h.01',back:'M15 5l-7 7 7 7',next:'M5 5l8 7-8 7M17 5v14'};
+function iconFor(label){
+  const t=label.toLowerCase();
+  const k=t.startsWith('‹')?'back':/heading|turn |orbit|present/.test(t)?'hdg':/climb|descend|level/.test(t)?'alt':/speed|expedite|slow/.test(t)?'spd':/direct|resume own|resume to|cross .* at/.test(t)?'direct':/radial/.test(t)?'rad':/hold at|hold short/.test(t)?'hold':/ils|land|visual|approach/.test(t)?'land':/takeoff|line up/.test(t)?'takeoff':/contact|monitor/.test(t)?'radio':/ident/.test(t)?'ident':/hold|stop/.test(t)?'stop':/pushback|return/.test(t)?'push':/cross/.test(t)?'cross':/taxi|route|stand|give way|follow/.test(t)?'route':/go around|cancel/.test(t)?'warn':/say|report|traffic/.test(t)?'radio':/continue/.test(t)?'go':null;
+  return k?`<svg viewBox="0 0 24 24"><path d="${ICON[k]}"/></svg>`:'';
+}

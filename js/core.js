@@ -22,7 +22,7 @@ function beep(f,t=.1){if(!opts.sound||!ac)return;const o=ac.createOscillator(),v
 function speak(text,id){const v=window.speechSynthesis;if(!opts.sound||!opts.voice||!v)return;if(v.pending)v.cancel();
   const u=new SpeechSynthesisUtterance(text.replace(/\d+[LRC]?\b/g,m=>spell(m)));u.lang='en-GB';u.rate=1.2;
   u.pitch=id?.6+(id.split('').reduce((a,c)=>a+c.charCodeAt(0),0)%9)/10:1;v.speak(u)}
-function log(t,cls,id){if(!S)return;S.log.push({t,cls});S.log=S.log.slice(-5);speak(t,id);
+function log(t,cls,id){if(!S)return;S.log.push({t,cls});S.log=S.log.slice(-5);(S.history=S.history||[]).push({t,cls});if(S.history.length>80)S.history.shift();speak(t,id);
   $('radio').replaceChildren(...S.log.map(m=>{const e=document.createElement('div');e.textContent=m.t;if(m.cls)e.className=m.cls;return e}))}
 // the controller transmits, then the pilot reads it back
 const tx_=(p,say,back)=>{log(p.id+', '+say+'.');S.replies.push({at:S.t+1.2,t:(back||say)+', '+p.id+'.',id:p.id})};
