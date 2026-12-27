@@ -32,16 +32,23 @@ function tilesFor(a){
     for(let z=13;z<=16;z++)for(let X=Math.floor(tx(Math.min(...ln)-.012/k,z));X<=tx(Math.max(...ln)+.012/k,z);X++)for(let Y=Math.floor(ty(Math.max(...la)+.012,z));Y<=ty(Math.min(...la)-.012,z);Y++)out.push(h.url(z,X,Y))}
   return out;
 }
+// join the pieces of a multi-part outline end to end
+function stitch(parts){const out=[],same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
+  while(parts.length){let ring=parts.shift().slice(),found=true;
+    while(found&&!same(ring[0],ring[ring.length-1])){found=false;for(let i=0;i<parts.length;i++){const p=parts[i],end=ring[ring.length-1];if(same(p[0],end))ring=ring.concat(p.slice(1));else if(same(p[p.length-1],end))ring=ring.concat(p.slice().reverse().slice(1));else continue;parts.splice(i,1);found=true;break}}
+    out.push(ring)}
+  return out}
 async function fetchOSM(a){
   const la=[],lo=[];for(const r of a.rw){la.push(r[2],r[4]);lo.push(r[3],r[5])}
   const box=[Math.min(...la)-.018,Math.min(...lo)-.028,Math.max(...la)+.018,Math.max(...lo)+.028].map(v=>v.toFixed(4)).join(',');
-  const q=`[out:json][timeout:60];(nwr["aeroway"](${box});way["building"~"terminal|hangar"](${box});nwr["man_made"="tower"]["tower:type"~"control|air_traffic"](${box}););out tags geom;`;
+  const q=`[out:json][timeout:60];way["aeroway"="aerodrome"]["icao"="${a.icao}"];map_to_area->.f;rel["aeroway"="aerodrome"]["icao"="${a.icao}"];map_to_area->.g;(nwr["aeroway"](${box});way["building"~"terminal|hangar"](${box});way["building"](area.f);way["building"](area.g);nwr["man_made"="tower"]["tower:type"~"control|air_traffic"](${box}););out tags geom;`;
   let err;
   for(const host of['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
     try{const r=await fetch(host,{method:'POST',body:new URLSearchParams({data:q})});if(!r.ok)throw new Error(r.status);
-      const j=await r.json();const el=j.elements.map(e=>{const t=e.tags||{},k=t.man_made==='tower'?'control_tower':t.aeroway||(t.building==='terminal'?'terminal':'hangar');
-        let pts=e.geometry?e.geometry.map(p=>[p.lat,p.lon]):e.lat!==undefined?[[e.lat,e.lon]]:(e.members||[]).filter(m=>m.role==='outer'&&m.geometry).flatMap(m=>m.geometry.map(p=>[p.lat,p.lon]));
-        return{k,ref:t.ref||t.name||'',p:pts}}).filter(e=>e.p.length);
+      const j=await r.json();const el=j.elements.map(e=>{const t=e.tags||{},k=t.man_made==='tower'?'control_tower':t.aeroway||(t.building==='terminal'?'terminal':t.building==='hangar'?'hangar':t.building?'building':'other');
+        const ll=g=>g.map(p=>[p.lat,p.lon]);
+        const rings=e.geometry?[ll(e.geometry)]:e.lat!==undefined?[[[e.lat,e.lon]]]:stitch((e.members||[]).filter(m=>m.role==='outer'&&m.geometry).map(m=>ll(m.geometry)));
+        return rings.map(p=>({k,ref:t.ref||t.name||'',p}))}).flat().filter(e=>e.p.length&&e.k!=='other');
       if(el.length)return el;throw new Error('empty')}catch(e){err=e}
   }
   throw err;
@@ -55,9 +62,15 @@ async function download(a,progress){
   await Promise.all(Array.from({length:6},worker));
   progress('Runway and taxiway detail...');
   let ground=true;
-  try{if(!await c.match(osmKey(a.icao)))await c.put(osmKey(a.icao),new Response(JSON.stringify(await fetchOSM(a))))}catch(e){ground=false}
+  try{await saveOSM(a)}catch(e){ground=!!await c.match(osmKey(a.icao))}
   return{failed,ground,total:all.length};
 }
+const OSMV=2;
+async function saveOSM(a){const el=await fetchOSM(a);await(await caches.open(STORE)).put(osmKey(a.icao),new Response(JSON.stringify(el)));opts.osm={...opts.osm,[a.icao]:OSMV};saveOpts()}
+// airports saved by an older version, or whose building data failed, get it again when online
+async function freshOSM(a){const old=await loadOSM(a.icao);if((old&&opts.osm?.[a.icao]===OSMV)||!navigator.onLine)return old;
+  try{await Promise.race([saveOSM(a),new Promise((_,no)=>setTimeout(()=>no(new Error('slow')),25000))])}catch(e){return old}
+  return loadOSM(a.icao)}
 async function loadOSM(icao){try{const r=await(await caches.open(STORE)).match(osmKey(icao));return r?await r.json():null}catch(e){return null}}
 async function forget(a){const c=await caches.open(STORE);await c.delete(osmKey(a.icao));
   const others=new Set(DB.filter(b=>b!==a&&opts.saved?.[b.icao]).flatMap(tilesFor));

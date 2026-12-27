@@ -63,7 +63,8 @@ async function start(a,pos){
   show('<p>Loading '+esc(a.name)+'...</p>');
   AP=project(a);AP.longest=AP.runways[0]?.len||1;
   AP.coast=COAST.filter(l=>l.some(p=>Math.abs(p[1]-a.lat)<1&&Math.abs(((p[0]-a.lon+540)%360-180)*AP.k)<1)).map(l=>l.map(p=>AP.P(p[1],p[0])));
-  AP.field=buildField(await loadOSM(a.icao));
+  show('<p>Loading '+esc(a.name)+' buildings and taxiways...</p>');
+  AP.field=buildField(await freshOSM(a));
   if(pos==='gnd'&&(!AP.field||AP.field.parks.length<3||AP.field.main.length<12)){show('<h1>No ground position here</h1><p>OpenStreetMap does not have enough taxiway detail for this airport, or it has not downloaded.</p>'+big('data-back','Back','','go'));on('[data-back]',()=>airport(a.icao));return}
   const L=LEVELS[opts.level],r=pickRunways();
   S={pos,t:0,planes:[],replies:[],log:[],warned:{},errors:0,score:0,done:0,made:0,total:L.total,max:L.max+(pos==='gnd'?1:0),gap:L.gap,sos:opts.level>1?3+Math.random()*4|0:-1,runwayBusy:0,alarm:0,speed:1,paused:false,over:false,sel:null,arr:r.arr,dep:r.dep,wind:r.wind,atis:rnd('ABCDEFGHJKLMNPQRSTUVWXYZ')};

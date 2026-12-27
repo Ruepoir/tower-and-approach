@@ -41,3 +41,4 @@ header button{min-height:34px;font-size:13px}#hud{flex:1;font:11px ui-monospace,
 .grid button{font-size:12px}.grid.six button{font-size:13px}
 #history{position:absolute;left:0;right:0;bottom:0;max-height:70%;overflow:auto;background:#06141bf2;border-top:1px solid var(--line);padding:8px 10px;font:12px/17px ui-monospace,Menlo,monospace}
 #history div{color:var(--dim)}#history div.pilot{color:var(--ink)}#history div.bad{color:var(--bad)}
+#labels span{position:absolute;left:0;top:0;font:9px ui-monospace,Menlo,monospace;color:#bfe3ff;background:#06141b99;border-radius:4px;padding:0 4px;white-space:nowrap}
