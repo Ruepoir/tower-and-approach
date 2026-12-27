@@ -60,12 +60,20 @@ async function download(a,progress){
     for(let tryNo=0;tryNo<3;tryNo++){try{if(!await c.match(u)){const r=await fetch(u,{mode:'cors'});if(!r.ok)throw 0;await c.put(u,r)}break}catch(e){if(tryNo===2)failed++}}
     progress('Maps '+(++done)+' of '+all.length)}};
   await Promise.all(Array.from({length:6},worker));
+  progress('Aircraft models...');
+  try{await saveModels(c)}catch(e){failed++}
   progress('Runway and taxiway detail...');
   let ground=true;
   try{await saveOSM(a)}catch(e){ground=!!await c.match(osmKey(a.icao))}
   return{failed,ground,total:all.length};
 }
 const OSMV=2;
+// aircraft models and their textures, kept for offline use
+async function saveModels(c){
+  for(const id of MODEL_IDS){const u='models/'+id+'.bin';let r=await c.match(u);if(!r){r=await fetch(u);if(!r.ok)throw new Error(r.status);await c.put(u,r.clone())}
+    const b=await r.clone().arrayBuffer(),n=new DataView(b).getUint32(0,true);
+    for(const g of JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n))).groups){if(g.tex&&!await c.match('models/'+g.tex)){const t=await fetch('models/'+g.tex);if(t.ok)await c.put('models/'+g.tex,t)}}}
+}
 async function saveOSM(a){const el=await fetchOSM(a);await(await caches.open(STORE)).put(osmKey(a.icao),new Response(JSON.stringify(el)));opts.osm={...opts.osm,[a.icao]:OSMV};saveOpts()}
 // airports saved by an older version, or whose building data failed, get it again when online
 async function freshOSM(a){const old=await loadOSM(a.icao);if((old&&opts.osm?.[a.icao]===OSMV)||!navigator.onLine)return old;

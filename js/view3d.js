@@ -116,7 +116,9 @@ function draw3d(){
   const list=planeList(),seen=new Set();
   for(const q of list){
     seen.add(q.key);let o=V.planes.get(q.key);
-    if(!o){o={mesh:buildPlane(q.type,q.id||q.key),label:null,prev:q.alt,pitch:0,h:q.h,bank:0};V.scene.add(o.mesh);V.planes.set(q.key,o);
+    // swap the stand-in for the real model once it has loaded
+    if(o&&!o.mesh.userData.real){const real=modelPlane(q.type);if(real){V.scene.remove(o.mesh);o.mesh=real;V.scene.add(real)}}
+    if(!o){o={mesh:modelPlane(q.type)||buildPlane(q.type,q.id||q.key),label:null,prev:q.alt,pitch:0,h:q.h,bank:0};V.scene.add(o.mesh);V.planes.set(q.key,o);
       if(q.id){o.label=document.createElement('button');o.label.onclick=()=>select(q.id);$('labels').append(o.label)}}
     o.q=q;
     const climb=(q.alt-o.prev)*FT,moved=q.spd*.5144*.05;o.prev=q.alt;

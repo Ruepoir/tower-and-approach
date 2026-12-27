@@ -50,6 +50,45 @@ function fan(){
   return fanMat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),side:THREE.DoubleSide});
 }
 const lathe=(pts,seg,material)=>{const g=new THREE.LatheGeometry(pts.map(p=>new THREE.Vector2(p[0],p[1])),seg);g.rotateX(Math.PI/2);const m=new THREE.Mesh(g,material);m.material.side=THREE.DoubleSide;return m};
+// ---------- FlightGear aircraft (see models/CREDITS.md), loaded when first needed ----------
+const MODEL_OF={GLF6:'C56X'},MODEL_IDS=['A320','A21N','A359','A388','B738','B744','B77W','B789','E190','CRJ9','AT76','DH8D','C172','C56X'];
+const MODELS={};
+// smooth normals, keeping edges sharper than 50 degrees
+function creased(geo){
+  const g=geo.toNonIndexed(),p=g.attributes.position.array,n=p.length/3,face=new Float32Array(n),fn=[],at=new Map(),out=new Float32Array(n*3);
+  const keys=[];
+  for(let t=0;t<n;t+=3){const i=t*3,ax=p[i+3]-p[i],ay=p[i+4]-p[i+1],az=p[i+5]-p[i+2],bx=p[i+6]-p[i],by=p[i+7]-p[i+1],bz=p[i+8]-p[i+2],x=ay*bz-az*by,y=az*bx-ax*bz,z=ax*by-ay*bx,l=Math.hypot(x,y,z)||1;
+    fn.push([x,y,z,x/l,y/l,z/l]);
+    for(let v=0;v<3;v++){const j=(t+v)*3,k=p[j].toFixed(2)+','+p[j+1].toFixed(2)+','+p[j+2].toFixed(2);keys.push(k);let a=at.get(k);if(!a)at.set(k,a=[]);a.push(t/3)}}
+  for(let v=0;v<n;v++){const f=fn[v/3|0];let x=0,y=0,z=0;for(const o of at.get(keys[v])){const q=fn[o];if(q[3]*f[3]+q[4]*f[4]+q[5]*f[5]>.64){x+=q[0];y+=q[1];z+=q[2]}}
+    const l=Math.hypot(x,y,z)||1;out[v*3]=x/l;out[v*3+1]=y/l;out[v*3+2]=z/l}
+  g.setAttribute('normal',new THREE.BufferAttribute(out,3));return g;
+}
+function loadModel(id){
+  if(MODELS[id])return MODELS[id];
+  const m=MODELS[id]={ready:null};
+  fetch('models/'+id+'.bin').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(buf=>{
+    const hl=new DataView(buf).getUint32(0,true),head=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,hl))),base=4+hl,body=new THREE.Group(),gear=new THREE.Group(),tex={},loader=new THREE.TextureLoader();
+    for(const q of head.groups){
+      const pos=Float32Array.from(new Int16Array(buf,base+q.p,q.nv*3),v=>v/200),geo=new THREE.BufferGeometry();
+      geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(buf.slice(base+q.u,base+q.u+q.nv*8)),2));
+      geo.setIndex(new THREE.BufferAttribute(new Uint32Array(buf.slice(base+q.i,base+q.i+q.ni*4)),1));
+      let map=null;if(q.tex){map=tex[q.tex];if(!map){map=tex[q.tex]=loader.load('models/'+q.tex);map.colorSpace=THREE.SRGBColorSpace;map.wrapS=map.wrapT=THREE.RepeatWrapping;map.anisotropy=4}}
+      const material=new THREE.MeshPhongMaterial({color:new THREE.Color(q.col),map,side:THREE.DoubleSide,shininess:70,specular:0x333333,alphaTest:map?.3:0,transparent:q.glass,opacity:q.glass?.7:1});
+      (q.gear?gear:body).add(new THREE.Mesh(creased(geo),material));
+    }
+    m.ready={body,gear,len:head.len};
+  }).catch(()=>{delete MODELS[id]});
+  return m;
+}
+// a ready model sized to the type, or null while it is still loading
+function modelPlane(type){
+  const d=loadModel(MODEL_OF[type]||type).ready;if(!d)return null;
+  const g=new THREE.Group(),inner=new THREE.Group(),gear=d.gear.clone();inner.add(d.body.clone(),gear);inner.scale.setScalar(TYPES[type].len/d.len);g.add(inner);
+  const beacon=new THREE.Mesh(new THREE.SphereGeometry(Math.max(.18,TYPES[type].len*.006),8,6),mat(0xff3030,{emissive:0xff0000}));
+  const top=new THREE.Box3().setFromObject(d.body);beacon.position.set(0,(top.min.y+top.max.y)/2*inner.scale.y,0);g.add(beacon);
+  g.userData={gear,beacon,props:[],real:true};return g;
+}
 function buildPlane(type,id){
   const T=TYPES[type],s=SHAPES[T.cat],g=new THREE.Group(),col=liveryOf(id);
   const span=T.span,len=T.len,half=span/2,R=Math.max(.7,len*({wide:.045,quad:.046,super:.052,light:.072,bizjet:.056}[T.cat]||.052));

@@ -18,7 +18,7 @@ function home(){
     big('data-find','Airports',`Search ${DB.length} large airports and download them`,last?'':'go')+
     (mine.length?'<h2>Downloaded</h2>'+mine.map(a=>big(`data-ap="${a.icao}"`,esc(a.name),`${a.icao} ${a.iata}  ${esc(a.city)}`)).join(''):'')+
     '<h2>Settings</h2>'+big('data-voice','Pilot voices: '+(opts.voice?'on':'off'),'Tap to change')+big('data-sound','Sound: '+(opts.sound?'on':'off'),'Tap to change')+big('data-how','How to play','Positions, commands and scoring')+
-    '<p style="font-size:11px">Airports, runways and beacons: OurAirports. Taxiways and buildings: © OpenStreetMap contributors. Imagery: NASA GIBS, Sentinel-2 cloudless by EOX when online. Terrain: Mapzen tiles on AWS. Coast: Natural Earth. Traffic is made up and this is a game, not for real navigation.</p>');
+    '<p style="font-size:11px">Airports, runways and beacons: OurAirports. Taxiways and buildings: © OpenStreetMap contributors. Imagery: NASA GIBS, Sentinel-2 cloudless by EOX when online. Terrain: Mapzen tiles on AWS. Coast: Natural Earth. Aircraft: FlightGear authors, GPL-2.0. Traffic is made up and this is a game, not for real navigation.</p>');
   on('[data-resume]',()=>start(last,opts.last.pos));
   on('[data-find]',finder);on('[data-ap]',b=>airport(b.dataset.ap));on('[data-how]',how);
   on('[data-voice]',()=>{opts.voice=!opts.voice;saveOpts();home()});on('[data-sound]',()=>{opts.sound=!opts.sound;saveOpts();home()});
@@ -65,6 +65,7 @@ async function start(a,pos){
   AP.coast=COAST.filter(l=>l.some(p=>Math.abs(p[1]-a.lat)<1&&Math.abs(((p[0]-a.lon+540)%360-180)*AP.k)<1)).map(l=>l.map(p=>AP.P(p[1],p[0])));
   show('<p>Loading '+esc(a.name)+' buildings and taxiways...</p>');
   AP.field=buildField(await freshOSM(a));
+  if(navigator.onLine)caches.open(STORE).then(saveModels).catch(()=>{});
   if(pos==='gnd'&&(!AP.field||AP.field.parks.length<3||AP.field.main.length<12)){show('<h1>No ground position here</h1><p>OpenStreetMap does not have enough taxiway detail for this airport, or it has not downloaded.</p>'+big('data-back','Back','','go'));on('[data-back]',()=>airport(a.icao));return}
   const L=LEVELS[opts.level],r=pickRunways();
   S={pos,t:0,planes:[],replies:[],log:[],warned:{},errors:0,score:0,done:0,made:0,total:L.total,max:L.max+(pos==='gnd'?1:0),gap:L.gap,sos:opts.level>1?3+Math.random()*4|0:-1,runwayBusy:0,alarm:0,speed:1,paused:false,over:false,sel:null,arr:r.arr,dep:r.dep,wind:r.wind,atis:rnd('ABCDEFGHJKLMNPQRSTUVWXYZ')};
