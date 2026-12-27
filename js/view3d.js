@@ -49,7 +49,7 @@ function buildWorld(){
   const patch=new THREE.Mesh(new THREE.PlaneGeometry(4.2*NM,4.2*NM),new THREE.MeshLambertMaterial({map:imagery(2.1,14,2048,near)}));patch.rotation.x=-Math.PI/2;patch.position.y=gy()-.5;scene.add(patch);
   const F=AP.field,y=gy();
   if(F){
-    for(const a of F.areas){if(a.k==='apron')scene.add(flat(a.p,y-.2,0x8b9296));else{scene.add(block(a.p,a.k==='terminal'?18:12,a.k==='terminal'?0xd9d4c6:0x8d99a6));if(a.k==='terminal')scene.add(block(a.p.map(p=>p),19,0x5d7f99))}}
+    for(const a of F.areas){if(a.k==='apron')scene.add(flat(a.p,y-.2,0x8b9296));else{scene.add(block(a.p,a.k==='terminal'?18:12,a.k==='terminal'?0xd9d4c6:0x8d99a6));if(a.k==='terminal')scene.add(flat(a.p,gy()+18.3,0xa9b2b8))}}
     for(const t of F.taxi){scene.add(ribbon(t.p,23,y,0x5f666b));scene.add(ribbon(t.p,.7,y+.15,0xf2c531))}
     for(const s of F.stands)if(s.pts.length>1)scene.add(ribbon(s.pts,.5,y+.18,0xf2c531));
   }
@@ -89,7 +89,7 @@ function enter3d(on){
   if(on){cam.mode=S.pos==='gnd'?'orbit':'chase';cam.dist=S.pos==='gnd'?900:400;cam.pitch=S.pos==='gnd'?.7:.25;cam.yaw=0;cam.fov=55;$('cambtn').textContent=CAM_NAMES[cam.mode]}
 }
 function nextCam(){cam.mode=CAMS[(CAMS.indexOf(cam.mode)+1)%CAMS.length];cam.yaw=0;cam.fov=cam.mode==='cockpit'?70:55;cam.pitch=cam.mode==='chase'?.2:.55;cam.dist=cam.mode==='chase'?400:2600;$('cambtn').textContent=CAM_NAMES[cam.mode]}
-function reset3d(){if(!V)return;V.scene=null;V.built=null;V.planes.clear();$('labels').replaceChildren()}
+function reset3d(){cam.target=null;if(!V)return;V.scene=null;V.built=null;V.planes.clear();$('labels').replaceChildren()}
 function planeList(){
   const list=S.planes.map(p=>({key:p.id,id:p.id,type:p.type,x:p.x,y:p.y,h:p.h,alt:S.pos==='gnd'?AP.elev:Math.max(AP.elev,p.alt),spd:p.spd,p}));
   if(S.pos==='gnd'){for(const s of S.parked)list.push({key:'park'+s.ref,id:'',type:s.type,x:s.p[0],y:s.p[1],h:s.h,alt:AP.elev,spd:0});
@@ -131,7 +131,7 @@ function draw3d(){
     const T=TYPES[p.type],f=vec(p.h);c.position.set(focus.x+f[0]*T.len*.52,focus.y+Math.max(3,T.len*.14),focus.z+f[1]*T.len*.52);
     const yaw=hdg+cam.yaw,pit=o.pitch-(cam.pitch-.55);c.lookAt(c.position.x+Math.sin(yaw)*Math.cos(pit),c.position.y+Math.sin(pit),c.position.z-Math.cos(yaw)*Math.cos(pit));c.fov=cam.fov;o.mesh.visible=false;
   }else{
-    const yaw=(cam.mode==='chase'?hdg:0)+cam.yaw,d=cam.dist,target=cam.target&&!o?cam.target:focus;
+    const yaw=(cam.mode==='chase'?hdg:0)+cam.yaw,d=cam.dist,target=o&&opts.follow!==false?focus:cam.target||focus;cam.target=target.clone();
     c.position.set(target.x-Math.sin(yaw)*Math.cos(cam.pitch)*d,target.y+Math.sin(cam.pitch)*d,target.z+Math.cos(yaw)*Math.cos(cam.pitch)*d);
     c.position.y=Math.max(c.position.y,gy()+3);c.lookAt(target);c.fov=55;
   }
