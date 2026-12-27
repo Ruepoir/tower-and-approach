@@ -74,7 +74,7 @@ function gndStart(){
   const entry=onIt.find(i=>F.adj[i].some(x=>!x.rw&&F.rwOf[x.to]<0||!x.rw))??onIt[0]??F.nearest(e.at)[0];
   S.entry=entry;S.next=2;S.rwNext=25;S.rwUse={};
   const free=F.parks.slice().sort(()=>Math.random()-.5);
-  S.parked=free.slice(0,Math.min(10,free.length>>2)).map(s=>({p:s.p,ref:s.ref,n:s.n,type:rnd(s.cls==='ga'?['C172','PC12','C56X']:SHORT),h:Math.random()*360}));
+  S.parked=free.slice(0,Math.min(10,free.length>>2)).map(s=>({p:s.p,ref:s.ref,n:s.n,type:rnd(s.cls==='ga'?(HUBS.includes(AP.icao)?['C56X','GLF6']:['C172','PC12','C56X']):SHORT),h:Math.random()*360}));
 }
 const busyStand=ref=>S.planes.some(p=>p.stand===ref)||S.parked.some(p=>p.ref===ref);
 function freeStand(type){const c=AP.field.parks.filter(s=>suits(s,type)&&!busyStand(s.ref));return c.length?rnd(c):null}
