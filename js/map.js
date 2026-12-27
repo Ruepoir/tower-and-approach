@@ -26,7 +26,7 @@ const STORE='tower-v1', osmKey=icao=>'osm/'+icao+'.json';
 function tilesFor(a){
   const out=[],k=Math.cos(a.lat*Math.PI/180);
   const add=(f,z,r)=>{const lo=r/60/k,la=r/60;for(let X=Math.floor(tx(a.lon-lo,z));X<=tx(a.lon+lo,z);X++)for(let Y=Math.floor(ty(a.lat+la,z));Y<=ty(a.lat-la,z);Y++)out.push(f(z,X,Y))};
-  add(DEM,10,42);add(BASE,8,45);add(BASE,9,45);add(BASE,10,45);add(BASE,11,30);add(BASE,12,6);
+  add(DEM,10,60);add(BASE,8,60);add(BASE,9,60);add(BASE,10,45);add(BASE,11,30);add(BASE,12,6);
   const h=HI[a.cc];
   if(h){const la=[],ln=[];for(const r of a.rw){la.push(r[2],r[4]);ln.push(r[3],r[5])}
     for(let z=13;z<=16;z++)for(let X=Math.floor(tx(Math.min(...ln)-.012/k,z));X<=tx(Math.max(...ln)+.012/k,z);X++)for(let Y=Math.floor(ty(Math.max(...la)+.012,z));Y<=ty(Math.min(...la)-.012,z);Y++)out.push(h.url(z,X,Y))}
@@ -100,7 +100,7 @@ function drawSat(){
   const h=HI[AP.cc];
   if(h&&z>=13){if(z>16)paint(h.url,16);paint(h.url,Math.min(z,h.max))}
 }
-const GR=.25,GS=336;let hgrid=null;   // heights in feet, quarter mile squares, 42 nm each way
+const GR=.26,GS=464;let hgrid=null;   // heights in feet, quarter mile squares, 60 nm each way
 function terrain(){
   if(hgrid&&hgrid.icao===AP.icao)return hgrid;
   const G=hgrid={icao:AP.icao,ft:new Float32Array(GS*GS),ready:false,img:null},a=AP,z=10,got={},jobs=[],lo=x=>a.lon+x/60/a.k,la=y=>a.lat-y/60,m=-GS*GR/2;
@@ -160,7 +160,7 @@ function drawBackground(){
   if(layer==='Satellite')drawSat();else if(layer==='Height')drawHeight();
   else{g.strokeStyle='#2f6f80';g.lineWidth=1.2;const k=AP.k;
     for(const l of AP.coast){path(l);g.stroke()}}
-  g.lineWidth=1;g.strokeStyle='rgba(115,160,166,.18)';if(K<60)for(let r=5;r<=40;r+=5){g.beginPath();g.arc(px(0),py(0),r*K,0,7);g.stroke()}
+  g.lineWidth=1;g.strokeStyle='rgba(115,160,166,.18)';if(K<60)for(let r=5;r<=60;r+=5){g.beginPath();g.arc(px(0),py(0),r*K,0,7);g.stroke()}
 }
 
 // ---------- aircraft icons, nose up, wingspan = 2 units ----------

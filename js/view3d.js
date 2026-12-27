@@ -36,7 +36,7 @@ function buildWorld(){
   const scene=new THREE.Scene(),sky=0x9cc4e8;scene.background=new THREE.Color(sky);scene.fog=new THREE.Fog(sky,25000,110000);
   scene.add(new THREE.HemisphereLight(0xdfeeff,0x55604a,1.9));const sun=new THREE.DirectionalLight(0xfff1d8,1.6);sun.position.set(.4,1,.3);scene.add(sun);
   // terrain, flattened under the airfield
-  const half=GS*GR/2,N=170,geo=new THREE.PlaneGeometry(half*2*NM,half*2*NM,N,N);geo.rotateX(-Math.PI/2);
+  const half=GS*GR/2,N=230,geo=new THREE.PlaneGeometry(half*2*NM,half*2*NM,N,N);geo.rotateX(-Math.PI/2);
   const pos=geo.attributes.position,ready=terrain().ready;
   for(let i=0;i<pos.count;i++){const x=pos.getX(i)/NM,y=pos.getZ(i)/NM,d=Math.hypot(x,y),f=Math.max(0,Math.min(1,(d-2.2)/1.5));
     const h=ready?elev(Math.max(-half+.3,Math.min(half-.3,x)),Math.max(-half+.3,Math.min(half-.3,y)))*FT:gy();
@@ -51,7 +51,7 @@ function buildWorld(){
   if(F){
     const blocks=new THREE.Group();scene.add(blocks);
     for(const a of F.areas)if(a.k==='apron')scene.add(flat(a.p,y-.2,0x8b9296));
-    if(MAJOR.has(AP.icao))detailedBuildings(blocks,F.areas,AP.icao,y);
+    if(MAJOR.has(AP.icao)&&opts.detail!==false)detailedBuildings(blocks,F.areas,AP.icao,y);
     else for(const a of F.areas)if(a.k!=='apron'&&a.k!=='part')building(blocks,a.p,a.k,y);
     // walkways to the gates
     const terms=F.areas.filter(a=>a.k==='terminal');
@@ -86,7 +86,7 @@ function buildWorld(){
     marks.push({name:f.id+' '+f.type,pos:new THREE.Vector3(f.x*NM,gh+40,f.y*NM),o})}
   scene.userData.marks=marks;scene.userData.stations=stations;
   // glide path and fixes
-  if(S.pos==='app'){const e=S.arr,p=[];for(let d=0;d<=12;d+=.5){const c=fin(e,d);p.push(new THREE.Vector3(c[0]*NM,y+(50+d*318)*FT,c[1]*NM))}
+  if(S.pos==='app'){const e=S.arr,p=[];for(let d=0;d<=30;d+=.5){const c=fin(e,d);p.push(new THREE.Vector3(c[0]*NM,y+(50+d*318)*FT,c[1]*NM))}
     scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(p),new THREE.LineBasicMaterial({color:0x4be39b})))}
   return scene;
 }

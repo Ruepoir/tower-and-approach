@@ -8,55 +8,6 @@ opts.saved=opts.saved||{};
 const big=(attr,title,sub,cls='')=>`<button class="big ${cls}" ${attr}><b>${title}</b><small>${sub}</small></button>`;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
-// ---------- home and menus ----------
-function home(){
-  S=null;$('game').hidden=true;window.speechSynthesis?.cancel();
-  const last=opts.last&&opts.saved[opts.last.icao]&&DB.find(a=>a.icao===opts.last.icao);
-  const mine=DB.filter(a=>opts.saved[a.icao]);
-  show(`<div class="scope"></div><h1 style="text-align:center">Tower and Approach</h1>`+
-    (last?big('data-resume','Continue',`${esc(last.name)}, ${POS[opts.last.pos].name}`,'go'):'')+
-    big('data-find','Airports',`Search ${DB.length} large airports and download them`,last?'':'go')+
-    (mine.length?'<h2>Downloaded</h2>'+mine.map(a=>big(`data-ap="${a.icao}"`,esc(a.name),`${a.icao} ${a.iata}  ${esc(a.city)}`)).join(''):'')+
-    '<h2>Settings</h2>'+big('data-voice','Pilot voices: '+(opts.voice?'on':'off'),'Tap to change')+big('data-sound','Sound: '+(opts.sound?'on':'off'),'Tap to change')+big('data-how','How to play','Positions, commands and scoring')+
-    '<p style="font-size:11px">Airports, runways and beacons: OurAirports. Taxiways and buildings: © OpenStreetMap contributors. Imagery: NASA GIBS, Sentinel-2 cloudless by EOX when online. Terrain: Mapzen tiles on AWS. Coast: Natural Earth. Aircraft: FlightGear authors, GPL-2.0. Traffic is made up and this is a game, not for real navigation.</p>');
-  on('[data-resume]',()=>start(last,opts.last.pos));
-  on('[data-find]',finder);on('[data-ap]',b=>airport(b.dataset.ap));on('[data-how]',how);
-  on('[data-voice]',()=>{opts.voice=!opts.voice;saveOpts();home()});on('[data-sound]',()=>{opts.sound=!opts.sound;saveOpts();home()});
-}
-function how(){
-  show(`<h1>How to play</h1><p>Tap an aircraft or its strip, then give it an instruction from the menu underneath. Drag the map to move it, pinch to zoom. In the air you can also drag from an aircraft to give it a heading.</p>
-  <h2>Approach</h2><p>Keep aircraft 3 miles or 1,000 feet apart, more behind heavy jets on final. Get them within 100° of the runway heading, not too high, then Cleared ILS. Once established, Contact Tower or give Cleared to land yourself.</p>
-  <h2>Departure</h2><p>Cleared for takeoff one at a time, leaving longer behind heavy jets. Send each to its exit, climb above 5,500 feet over the airport and Contact Centre.</p>
-  <h2>Ground</h2><p>Pushback, then taxi. Aircraft stop at every runway on the way until you say Cross, so watch for Tower traffic. A green dot means a pilot is waiting for you. Never send two nose to nose.</p>
-  <p>Procedures are simplified. Published SIDs and STARs, and real gate allocations, are not included.</p>`+big('data-back','Back','','go'));
-  on('[data-back]',home);
-}
-function finder(){
-  show(`<h1>Airports</h1><input id="q" placeholder="Name, city or code" autocomplete="off" autocorrect="off"><div id="res" class="page"></div>`+big('data-back','Back',''));
-  const pop=['EGLL','KJFK','OMDB','RJTT','VHHH','LFPG','EHAM','KLAX','LSZH','LOWI','LPMA','YSSY'];
-  const fill=()=>{const q=$('q').value.trim().toLowerCase();
-    const list=q?DB.filter(a=>(a.icao+' '+a.iata+' '+a.name+' '+a.city).toLowerCase().includes(q)).sort((a,b)=>(b.iata.toLowerCase()===q||b.icao.toLowerCase()===q)-(a.iata.toLowerCase()===q||a.icao.toLowerCase()===q)).slice(0,30):pop.map(c=>DB.find(a=>a.icao===c)).filter(Boolean);
-    $('res').innerHTML=(q?'':'<h2>Popular</h2>')+(list.map(a=>big(`data-ap="${a.icao}"`,esc(a.name),`${a.icao} ${a.iata}  ${esc(a.city)}, ${a.cc}${opts.saved[a.icao]?'  ✓ downloaded':''}`)).join('')||'<p>No large airport matches that.</p>');
-    on('[data-ap]',b=>airport(b.dataset.ap))};
-  $('q').oninput=fill;fill();on('[data-back]',home);
-}
-function airport(icao){
-  const a=DB.find(x=>x.icao===icao),s=opts.saved[icao];
-  const info=`<h1>${esc(a.name)}</h1><p>${a.icao} ${a.iata} · ${esc(a.city)}, ${a.cc} · elevation ${a.elev} ft<br>Runways: ${a.rw.map(r=>r[0]+'/'+r[1]).join(', ')}<br>${[['gnd','Ground'],['twr','Tower'],['app','Approach'],['dep','Departure']].filter(k=>a.freq[k[0]]).map(k=>k[1]+' '+a.freq[k[0]]).join(' · ')}</p>`;
-  if(!s){show(info+big('data-dl','Download this airport',`Maps, terrain and taxiways, roughly 10 MB. Then it works offline.`,'go')+big('data-back','Back',''));}
-  else{show(info+'<h2>Difficulty</h2><div class="grid">'+[1,2,3].map(l=>`<button data-lv="${l}" class="${opts.level===l?'on':''}">${LEVELS[l].name}</button>`).join('')+'</div><h2>Choose your position</h2>'+
-    ['app','dep','gnd'].map(k=>big(`data-pos="${k}" ${k==='gnd'&&!s.ground?'disabled':''}`,POS[k].name,k==='gnd'&&!s.ground?'Taxiway data is missing. Retry it below while online.':POS[k].blurb+(opts.best[icao+k]?` Best ${opts.best[icao+k]}.`:''),'go')).join('')+
-    big('data-dl',s.ground?'Update download':'Retry taxiway download','Adds anything new, such as sharper imagery. Needs a connection','')+big('data-del','Delete download','Frees the space on your phone','')+big('data-back','Back',''))}
-  on('[data-back]',home);on('[data-lv]',b=>{opts.level=+b.dataset.lv;saveOpts();airport(icao)});
-  on('[data-pos]',b=>start(a,b.dataset.pos));
-  on('[data-del]',async()=>{delete opts.saved[icao];if(opts.last?.icao===icao)opts.last=null;saveOpts();await forget(a);airport(icao)});
-  on('[data-dl]',async b=>{const label=b.querySelector('small');screen.querySelectorAll('button').forEach(x=>x.disabled=true);
-    try{const r=await download(a,t=>label.textContent=t);
-      if(r.failed>r.total*.03)throw new Error(r.failed+' map pieces failed');
-      opts.saved[icao]={ground:r.ground};saveOpts();airport(icao)}
-    catch(e){screen.querySelectorAll('button').forEach(x=>x.disabled=false);label.textContent='Download failed ('+e.message+'). Check your connection and tap to retry.'}});
-}
-
 // ---------- starting and ending a session ----------
 async function start(a,pos){
   wake();
@@ -67,26 +18,19 @@ async function start(a,pos){
   AP.field=buildField(await freshOSM(a));
   if(navigator.onLine)caches.open(STORE).then(saveModels).catch(()=>{});
   if(pos==='gnd'&&(!AP.field||AP.field.parks.length<3||AP.field.main.length<12)){show('<h1>No ground position here</h1><p>OpenStreetMap does not have enough taxiway detail for this airport, or it has not downloaded.</p>'+big('data-back','Back','','go'));on('[data-back]',()=>airport(a.icao));return}
-  const L=LEVELS[opts.level],r=pickRunways();
-  S={pos,t:0,planes:[],replies:[],log:[],warned:{},errors:0,score:0,done:0,made:0,total:L.total,max:L.max+(pos==='gnd'?1:0),gap:L.gap,sos:opts.level>1?3+Math.random()*4|0:-1,runwayBusy:0,alarm:0,speed:1,paused:false,over:false,sel:null,arr:r.arr,dep:r.dep,wind:r.wind,atis:rnd('ABCDEFGHJKLMNPQRSTUVWXYZ')};
+  const L=LEVELS[opts.level],r=pickRunways(),total=Math.round(L.total*TRAFFIC[opts.traffic].k);
+  S={pos,t:0,planes:[],replies:[],log:[],warned:{},errors:0,score:0,done:0,made:0,total,conflicts:0,goArounds:0,max:L.max+(pos==='gnd'?1:0),gap:L.gap,sos:opts.level>1&&opts.emergencies!==false?3+Math.random()*4|0:-1,runwayBusy:0,alarm:0,speed:1,paused:false,over:false,sel:null,arr:r.arr,dep:r.dep,wind:r.wind,atis:rnd('ABCDEFGHJKLMNPQRSTUVWXYZ')};
   opts.last={icao:a.icao,pos};saveOpts();
   terrain();if(pos==='app'||pos==='dep')airStart();
-  screen.hidden=true;$('game').hidden=false;enter3d(false);reset3d();$('history').hidden=true;$('pause').className='';following=false;followUI();$('radio').replaceChildren();$('fast').textContent='1x';
+  screen.hidden=true;$('game').hidden=false;
+  if(pos==='app')airPrefill();enter3d(false);reset3d();$('history').hidden=true;$('pause').className='';following=false;followUI();$('radio').replaceChildren();$('fast').textContent='1x';
   layer='Radar';$('layer').textContent=layer;$('credit').textContent='';
   size();recentre();
   if(pos==='gnd')gndStart();
+  stripKey='';
   log(POS[pos].name+' at '+a.icao+'. Wind '+hd(S.wind[0])+' at '+S.wind[1]+'. Landing '+S.arr.id+', departing '+S.dep.id+'. Information '+S.atis+'.');
   panelKey='';stripKey='';
 }
-function finish(crash){
-  if(!S||S.over)return;S.over=true;
-  const score=Math.max(0,S.score-S.errors*40),key=AP.icao+S.pos,record=score>(opts.best[key]||0)&&!crash;if(record){opts.best[key]=score;saveOpts()}
-  const stars=crash?0:S.errors===0?3:S.errors<=2?2:S.errors<=5?1:0,a=DB.find(x=>x.icao===AP.icao),pos=S.pos;
-  show(`<h1>${crash?'Accident':'Shift complete'}</h1>`+(crash?`<p>${esc(crash)}</p>`:`<h1 style="color:var(--warn)">${'★'.repeat(stars)}${'☆'.repeat(3-stars)}</h1>`)+
-    `<p>Score ${score}${record?'. New best.':''}<br>Handled ${S.done} of ${S.total}. Mistakes: ${S.errors}.</p>`+big('data-again','Play again','','go')+big('data-home','Home',''));
-  on('[data-again]',()=>start(a,pos));on('[data-home]',home);
-}
-
 // ---------- the action menu ----------
 let panelKey='',stripKey='',menu=null;
 const HEADINGS=Array.from({length:36},(_,i)=>(i+1)*10);
@@ -114,7 +58,7 @@ function actions(p){
   if(S.pos!=='gnd'){
     const vector=[btn('Heading',open_('hdg')),btn(S.pos==='app'?'Descend / climb':'Climb / descend',open_('alt')),btn('Speed',open_('spd')),btn('Direct to',open_('direct')),btn('Intercept radial',open_('rad')),btn('Hold at',open_('hold'))];
     const quick=[btn('Turn left 20°',()=>AIR.turnBy(p,-20)),btn('Turn right 20°',()=>AIR.turnBy(p,20)),C('Present heading','present'),btn('Orbit left',()=>AIR.orbit(p,'L')),btn('Orbit right',()=>AIR.orbit(p,'R')),C('Level off now','level'),C('Normal speed','normal'),C('Minimum speed','minspd')];
-    if(p.kind==='arr')return[...vector,C(p.mode==='ils'?'Established ILS':'Cleared ILS '+S.arr.id,'ils','go',p.mode==='ils'),C('Cleared to land','land','go',p.mode!=='ils'||p.landing),C('Contact Tower','contact','',p.mode!=='ils'||p.tower),C('Go around','around','warn'),...quick,C('Cleared visual '+S.arr.id,'visual','',p.mode==='ils'),C('Final approach speed','apspd'),C('Cancel approach','cancel','warn',p.mode!=='ils'),C('Traffic information','traffic'),C('Squawk ident','ident'),C('Say intentions','say')];
+    if(p.kind==='arr')return[...vector,C('Join final approach','join','',p.mode==='ils'||p.mode==='inbound'),C(p.mode==='ils'?'Established ILS':'Cleared ILS '+S.arr.id,'ils','go',p.mode==='ils'),C('Cleared to land','land','go',p.mode!=='ils'||p.landing),C('Contact Tower','contact','',p.mode!=='ils'||p.tower),C('Go around','around','warn'),...quick,C('Cleared visual '+S.arr.id,'visual','',p.mode==='ils'),C('Final approach speed','apspd'),C('Cancel approach','cancel','warn',p.mode!=='ils'),C('Traffic information','traffic'),C('Squawk ident','ident'),C('Say intentions','say')];
     if(p.state==='hold')return[C('Line up and wait','lineup','go'),C('Cleared for takeoff','takeoff','go'),C('Say intentions','say')];
     if(p.state==='lineup')return[C('Cleared for takeoff','takeoff','go'),C('Say intentions','say')];
     if(p.state==='roll')return[C('Stop takeoff','abort','warn')];
@@ -137,7 +81,7 @@ function panel(){
   if(p&&menu&&menu.id&&menu.id!==p.id)menu=null;if(menu&&p)menu.id=p.id;
   const acts=p&&!menu?actions(p):[];
   const state=!p?'':S.pos==='gnd'?({gate:'at stand '+p.stand,push:'pushing back',pushed:'awaiting taxi',taxi:p.held?'holding':p.blocked?'stopped for traffic':'taxiing',short:'holding short',ready:'at holding point',landing:'landing',vacated:'awaiting taxi',tower:'with Tower'}[p.stage]):
-    p.state&&p.state!=='air'?{hold:'holding short',lineup:'lined up',roll:'rolling',abort:'stopping'}[p.state]:`hdg ${hd(p.h)} ${altShort(p.alt)} ${Math.round(p.spd)}kt`;
+    p.state&&p.state!=='air'?{hold:'holding short',lineup:'lined up',roll:'rolling',abort:'stopping'}[p.state]:`${S.pos==='app'&&(p.mode==='ils'||p.mode==='inbound')?Math.round(rel(p,S.arr).along)+'nm  ':''}hdg ${hd(p.h)} ${altShort(p.alt)} ${Math.round(p.spd)}kt`;
   const key=p?[p.id,menu&&JSON.stringify(menu),acts.map(b=>b.label+b.dis+b.cls).join(),menu?.name==='stand'?S.parked.length:''].join('|'):'none';
   const who=$('who');if(who&&p){who.firstChild.textContent=p.id+'  '+p.type;who.lastChild.textContent=state}
   if(key===panelKey)return;panelKey=key;
@@ -147,10 +91,18 @@ function panel(){
   if(menu)el.append(...pickers(p));else el.append(grid(acts));
 }
 function strips(){
-  const html=S.planes.filter(p=>!p.gone).map(p=>{
-    const bad=p.sos||p.terr||p.blocked>14||S.near?.has(p.id);
+  let list=S.planes.filter(p=>!p.gone);const info=new Map();
+  if(S.pos==='app'){ // landing order, miles to run and the gap to the one ahead
+    const run=p=>{const r=rel(p,S.arr);return r.along>0&&Math.abs(r.cross)<9?r.along:100+Math.hypot(p.x,p.y)};
+    list=list.map(p=>[run(p),p]).sort((a,b)=>a[0]-b[0]);let lead=null,n=0;
+    for(const[d,p]of list){if(d>=100){info.set(p,{txt:'off route'});continue}
+      const gap=lead?d-lead[0]:null,need=lead?wakeGap(TYPES[lead[1].type].wake,TYPES[p.type].wake):0;
+      info.set(p,{txt:++n+' · '+Math.round(d)+'nm'+(lead?' · +'+Math.round(gap):''),tight:lead&&gap<need+.7&&Math.abs(lead[1].alt-p.alt)<1500});lead=[d,p]}
+    list=list.map(x=>x[1])}
+  const html=list.map(p=>{
+    const bad=p.sos||p.terr||p.blocked>14||S.near?.has(p.id),i=info.get(p);
     const sub=S.pos==='gnd'?(p.kind==='dep'?'DEP '+(p.stage==='gate'?p.stand:S.dep.id):'ARR '+(p.stand||'')):p.kind==='dep'?p.exit+' '+(p.state==='air'?altShort(p.alt):p.state.toUpperCase()):altShort(p.alt)+(p.mode==='ils'?' ILS':p.mode==='hold'?' HOLD':'');
-    return`<button data-id="${p.id}" class="${p.kind==='dep'?'dep ':''}${p.id===S.sel?'on ':''}${bad?'bad':p.call?'call':''}">${p.id}<br>${p.type} ${sub}</button>`}).join('');
+    return`<button data-id="${p.id}" class="${p.kind==='dep'?'dep ':''}${p.id===S.sel?'on ':''}${bad?'bad':p.call?'call':''}${i?.tight?' tight':''}">${p.id}<br>${p.type} ${sub}${i?'<br>'+i.txt:''}</button>`}).join('');
   if(html!==stripKey){stripKey=html;$('strips').innerHTML=html}
 }
 $('strips').onclick=e=>{const b=e.target.closest('button');if(b&&S)select(b.dataset.id)};
@@ -170,11 +122,12 @@ function recentre(){
   if(!AP)return;
   if(S?.pos==='gnd'){const pts=AP.field.main.map(i=>AP.field.nodes[i]),xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
     C=[(Math.min(...xs)+Math.max(...xs))/2,(Math.min(...ys)+Math.max(...ys))/2];K0=Math.min(W/(Math.max(...xs)-Math.min(...xs)+.2),H/(Math.max(...ys)-Math.min(...ys)+.2))}
-  else{C=[0,0];K0=Math.min(W,H)/(S?.pos==='dep'?46:40)}
+  else if(S?.pos==='app'){C=fin(S.arr,17);K0=Math.min(W,H)/48}
+  else{C=[0,0];K0=Math.min(W,H)/46}
   K=K0;
 }
-const limits=()=>S?.pos==='gnd'?[K0*.5,7000]:[K0*.6,3000];
-function zoomAt(k,x,y){const wx=C[0]+(x-W/2)/K,wy=C[1]+(y-H/2)/K,[lo,hi]=limits();K=Math.max(lo,Math.min(hi,k));C=[wx-(x-W/2)/K,wy-(y-H/2)/K].map(v=>Math.max(-35,Math.min(35,v)))}
+const limits=()=>S?.pos==='gnd'?[K0*.5,7000]:[K0*.4,3000];
+function zoomAt(k,x,y){const wx=C[0]+(x-W/2)/K,wy=C[1]+(y-H/2)/K,[lo,hi]=limits();K=Math.max(lo,Math.min(hi,k));C=[wx-(x-W/2)/K,wy-(y-H/2)/K].map(v=>Math.max(-60,Math.min(60,v)))}
 const touches=new Map();let drag=null,pinch=null;
 const at=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
 const two=()=>{const[a,b]=[...touches.values()];return{d:Math.hypot(a.x-b.x,a.y-b.y),x:(a.x+b.x)/2,y:(a.y+b.y)/2}};
@@ -197,10 +150,6 @@ const zoomBtn=f=>{if(!mode3d)return zoomAt(K*f,W/2,H/2);if(cam.mode==='orbit'||c
 $('zin').onclick=()=>zoomBtn(1.8);$('zout').onclick=()=>zoomBtn(1/1.8);$('centre').onclick=()=>{following=false;recentre();if(mode3d){cam.mode='orbit';cam.dist=S.pos==='gnd'?2600:9000;cam.pitch=.7;cam.yaw=0;$('cambtn').textContent='Orbit'}};
 $('layer').onclick=()=>{layer={Radar:'Satellite',Satellite:'Height',Height:'Radar'}[layer];$('layer').textContent=layer;$('credit').textContent=layer==='Satellite'?(HI[AP.cc]?'Aerial: '+HI[AP.cc].by+' · ':'')+'NASA GIBS · Sentinel-2 cloudless by EOX':layer==='Height'?'Mapzen terrain':'© OpenStreetMap'};
 $('fast').onclick=()=>{S.speed=S.speed===1?2:S.speed===2?4:1;$('fast').textContent=S.speed+'x'};
-function pause(){if(!S||S.over)return;S.paused=true;window.speechSynthesis?.cancel();
-  show('<h1>Paused</h1>'+big('data-go','Resume','','go')+big('data-freeze','Look around while paused','Time is frozen but you can still give instructions')+big('data-labels','3D labels: '+(opts.labels===false?'off':'on'),'Tap to change')+big('data-voice','Pilot voices: '+(opts.voice?'on':'off'),'Tap to change')+big('data-home','End shift and go home',''));
-  on('[data-go]',()=>{S.paused=false;$('pause').className='';screen.hidden=true});on('[data-freeze]',()=>{$('pause').className='go';screen.hidden=true});on('[data-home]',home);
-  on('[data-labels]',()=>{opts.labels=opts.labels===false;saveOpts();pause()});on('[data-voice]',()=>{opts.voice=!opts.voice;saveOpts();pause()})}
 $('pause').onclick=()=>{if(S&&S.paused){S.paused=false;$('pause').className=''}else pause()};$('quit').onclick=pause;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 
@@ -222,7 +171,7 @@ function loop(t){
     if(following&&!drag&&!pinch){const f=sel();if(f)C=[f.x,f.y]}
     if(mode3d){if(screen.hidden)draw3d()}else{drawBackground();drawAirport();(S.pos==='gnd'?gndDraw:airDraw)();}
     if(!mode3d&&drag&&drag.plane&&drag.moved){const p=drag.plane;g.strokeStyle='#fff';g.setLineDash([6,5]);g.beginPath();g.moveTo(px(p.x),py(p.y));g.lineTo(drag.x,drag.y);g.stroke();g.setLineDash([]);g.fillStyle='#fff';g.fillText(hd(bearing(drag.x-px(p.x),drag.y-py(p.y))),drag.x+10,drag.y-10)}
-    if(!S.over){$('hud').innerHTML=`${AP.icao} ${POS[S.pos].name}  ${S.done}/${S.total}  ${S.errors} err<br>wind ${hd(S.wind[0])}/${S.wind[1]}  ${S.pos==='app'?'ILS '+S.arr.id:'RWY '+S.dep.id}`;panel();strips()}
+    if(!S.over){$('hud').innerHTML=`${AP.icao} ${POS[S.pos].name}  ${S.done}${S.total===Infinity?'':'/'+S.total}  ${S.errors} err<br>wind ${hd(S.wind[0])}/${S.wind[1]}  ${S.pos==='app'?'ILS '+S.arr.id:'RWY '+S.dep.id}`;panel();strips()}
   }
   requestAnimationFrame(loop);
 }
