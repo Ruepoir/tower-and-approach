@@ -5,6 +5,17 @@ const px=x=>W/2+(x-C[0])*K, py=y=>H/2+(y-C[1])*K;
 const SAT=(z,x,y)=>`https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/${z}/${y}/${x}.jpg`;
 const BASE=(z,x,y)=>`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/Landsat_WELD_CorrectedReflectance_TrueColor_Global_Annual/default/2000-12-01/GoogleMapsCompatible_Level12/${z}/${y}/${x}.jpg`;
 const DEM=(z,x,y)=>`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
+// open national aerial photography: far sharper than satellite, and allowed to be saved. max = deepest zoom
+const WM=(layer,z,x,y)=>`SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${layer}&TILEMATRIXSET=${layer.startsWith('OI')?'GoogleMapsCompatible':'PM'}&TILEMATRIX=${z}&TILEROW=${y}&TILECOL=${x}&FORMAT=image/jpeg`;
+const HI={
+ US:{max:16,by:'USGS',url:(z,x,y)=>`https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/${z}/${y}/${x}`},
+ FR:{max:18,by:'IGN France',url:(z,x,y)=>'https://data.geopf.fr/wmts?STYLE=normal&'+WM('ORTHOIMAGERY.ORTHOPHOTOS',z,x,y)},
+ NL:{max:18,by:'PDOK (CC BY 4.0)',url:(z,x,y)=>`https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0/Actueel_orthoHR/EPSG:3857/${z}/${x}/${y}.jpeg`},
+ CH:{max:18,by:'swisstopo',url:(z,x,y)=>`https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/${z}/${x}/${y}.jpeg`},
+ AT:{max:18,by:'basemap.at',url:(z,x,y)=>`https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/${z}/${y}/${x}.jpeg`},
+ JP:{max:18,by:'GSI Japan',url:(z,x,y)=>`https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/${z}/${x}/${y}.jpg`},
+ ES:{max:18,by:'PNOA, IGN Spain (CC BY 4.0)',url:(z,x,y)=>'https://www.ign.es/wmts/pnoa-ma?STYLE=default&'+WM('OI.OrthoimageCoverage',z,x,y)}
+};
 const tx=(lon,z)=>(lon+180)/360*2**z, ty=(lat,z)=>{const r=lat*Math.PI/180;return(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z};
 const tlon=(x,z)=>x/2**z*360-180, tlat=(y,z)=>Math.atan(Math.sinh(Math.PI*(1-2*y/2**z)))*180/Math.PI;
 const nmx=lon=>(lon-AP.lon)*60*AP.k, nmy=lat=>-(lat-AP.lat)*60;
@@ -16,6 +27,9 @@ function tilesFor(a){
   const out=[],k=Math.cos(a.lat*Math.PI/180);
   const add=(f,z,r)=>{const lo=r/60/k,la=r/60;for(let X=Math.floor(tx(a.lon-lo,z));X<=tx(a.lon+lo,z);X++)for(let Y=Math.floor(ty(a.lat+la,z));Y<=ty(a.lat-la,z);Y++)out.push(f(z,X,Y))};
   add(DEM,10,42);add(BASE,8,45);add(BASE,9,45);add(BASE,10,45);add(BASE,11,30);add(BASE,12,6);
+  const h=HI[a.cc];
+  if(h){const la=[],ln=[];for(const r of a.rw){la.push(r[2],r[4]);ln.push(r[3],r[5])}
+    for(let z=13;z<=16;z++)for(let X=Math.floor(tx(Math.min(...ln)-.012/k,z));X<=tx(Math.max(...ln)+.012/k,z);X++)for(let Y=Math.floor(ty(Math.max(...la)+.012,z));Y<=ty(Math.min(...la)-.012,z);Y++)out.push(h.url(z,X,Y))}
   return out;
 }
 async function fetchOSM(a){
@@ -60,6 +74,8 @@ function drawSat(){
     g.drawImage(i,l,t,px(nmx(tlon(X+1,n)))-l+.6,py(nmy(tlat(Y+1,n)))-t+.6)}};
   if(z>10)paint(BASE,10);paint(BASE,Math.min(z,11));if(z>11)paint(BASE,12);
   if(navigator.onLine)paint(SAT,Math.min(z,14));
+  const h=HI[AP.cc];
+  if(h&&z>=13){if(z>16)paint(h.url,16);paint(h.url,Math.min(z,h.max))}
 }
 const GR=.25,GS=336;let hgrid=null;   // heights in feet, quarter mile squares, 42 nm each way
 function terrain(){

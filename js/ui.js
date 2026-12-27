@@ -46,7 +46,7 @@ function airport(icao){
   if(!s){show(info+big('data-dl','Download this airport',`Maps, terrain and taxiways, roughly 10 MB. Then it works offline.`,'go')+big('data-back','Back',''));}
   else{show(info+'<h2>Difficulty</h2><div class="grid">'+[1,2,3].map(l=>`<button data-lv="${l}" class="${opts.level===l?'on':''}">${LEVELS[l].name}</button>`).join('')+'</div><h2>Choose your position</h2>'+
     ['app','dep','gnd'].map(k=>big(`data-pos="${k}" ${k==='gnd'&&!s.ground?'disabled':''}`,POS[k].name,k==='gnd'&&!s.ground?'Taxiway data is missing. Retry it below while online.':POS[k].blurb+(opts.best[icao+k]?` Best ${opts.best[icao+k]}.`:''),'go')).join('')+
-    (s.ground?'':big('data-dl','Retry taxiway download','Needs a connection'))+big('data-del','Delete download','Frees the space on your phone','')+big('data-back','Back',''))}
+    big('data-dl',s.ground?'Update download':'Retry taxiway download','Adds anything new, such as sharper imagery. Needs a connection','')+big('data-del','Delete download','Frees the space on your phone','')+big('data-back','Back',''))}
   on('[data-back]',home);on('[data-lv]',b=>{opts.level=+b.dataset.lv;saveOpts();airport(icao)});
   on('[data-pos]',b=>start(a,b.dataset.pos));
   on('[data-del]',async()=>{delete opts.saved[icao];if(opts.last?.icao===icao)opts.last=null;saveOpts();await forget(a);airport(icao)});
@@ -182,7 +182,7 @@ function lift(e){touches.delete(e.pointerId);if(touches.size<2)pinch=null;
 cv.addEventListener('pointerup',lift);cv.addEventListener('pointercancel',lift);
 cv.addEventListener('wheel',e=>{e.preventDefault();const t=at(e);zoomAt(K*Math.exp(-e.deltaY/400),t.x,t.y)},{passive:false});
 $('zin').onclick=()=>zoomAt(K*1.8,W/2,H/2);$('zout').onclick=()=>zoomAt(K/1.8,W/2,H/2);$('centre').onclick=recentre;
-$('layer').onclick=()=>{layer={Radar:'Satellite',Satellite:'Height',Height:'Radar'}[layer];$('layer').textContent=layer;$('credit').textContent=layer==='Satellite'?'NASA GIBS · Sentinel-2 cloudless by EOX':layer==='Height'?'Mapzen terrain':'© OpenStreetMap'};
+$('layer').onclick=()=>{layer={Radar:'Satellite',Satellite:'Height',Height:'Radar'}[layer];$('layer').textContent=layer;$('credit').textContent=layer==='Satellite'?(HI[AP.cc]?'Aerial: '+HI[AP.cc].by+' · ':'')+'NASA GIBS · Sentinel-2 cloudless by EOX':layer==='Height'?'Mapzen terrain':'© OpenStreetMap'};
 $('fast').onclick=()=>{S.speed=S.speed===1?2:1;$('fast').textContent=S.speed+'x'};
 function pause(){if(!S||S.over||S.paused)return;S.paused=true;window.speechSynthesis?.cancel();
   show('<h1>Paused</h1>'+big('data-go','Resume','','go')+big('data-home','End shift and go home',''));on('[data-go]',()=>{S.paused=false;screen.hidden=true});on('[data-home]',home)}
