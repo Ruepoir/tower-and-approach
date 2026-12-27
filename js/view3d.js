@@ -49,7 +49,10 @@ function buildWorld(){
   const patch=new THREE.Mesh(new THREE.PlaneGeometry(4.2*NM,4.2*NM),new THREE.MeshLambertMaterial({map:imagery(2.1,14,2048,near)}));patch.rotation.x=-Math.PI/2;patch.position.y=gy()-.5;scene.add(patch);
   const F=AP.field,y=gy();
   if(F){
-    for(const a of F.areas){if(a.k==='apron')scene.add(flat(a.p,y-.2,0x8b9296));else{scene.add(block(a.p,a.k==='terminal'?18:12,a.k==='terminal'?0xd9d4c6:0x8d99a6));if(a.k==='terminal')scene.add(flat(a.p,gy()+18.3,0xa9b2b8))}}
+    for(const a of F.areas){if(a.k==='apron'){scene.add(flat(a.p,y-.2,0x8b9296));continue}
+      // height follows the footprint, so jet bridges and sheds stay low
+      let m2=0;for(let i=0,j=a.p.length-1;i<a.p.length;j=i++)m2+=(a.p[j][0]*a.p[i][1]-a.p[i][0]*a.p[j][1])/2;m2=Math.abs(m2)*NM*NM;
+      const t=a.k==='hangar'?12:m2<2500?6:m2<20000?11:16;scene.add(block(a.p,t,a.k==='hangar'?0x8d99a6:0xd9d4c6));scene.add(flat(a.p,y+t+.3,0xa9b2b8))}
     for(const t of F.taxi){scene.add(ribbon(t.p,23,y,0x5f666b));scene.add(ribbon(t.p,.7,y+.15,0xf2c531))}
     for(const s of F.stands)if(s.pts.length>1)scene.add(ribbon(s.pts,.5,y+.18,0xf2c531));
   }
@@ -86,9 +89,9 @@ function enter3d(on){
   if(on&&!V){try{init3d()}catch(e){V=null;log('This device could not start the 3D view.','bad');return}}
   mode3d=on;$('view3d').hidden=!on;$('labels').hidden=!on;cv.style.visibility=on?'hidden':'visible';
   $('b3d').textContent=on?'2D':'3D';$('cambtn').hidden=!on;$('layer').hidden=on;
-  if(on){cam.mode=S.pos==='gnd'?'orbit':'chase';cam.dist=S.pos==='gnd'?900:400;cam.pitch=S.pos==='gnd'?.7:.25;cam.yaw=0;cam.fov=55;$('cambtn').textContent=CAM_NAMES[cam.mode]}
+  if(on){cam.mode=S.pos==='gnd'?'orbit':'chase';cam.dist=S.pos==='gnd'?300:400;cam.pitch=S.pos==='gnd'?.62:.25;cam.yaw=0;cam.fov=55;$('cambtn').textContent=CAM_NAMES[cam.mode]}
 }
-function nextCam(){cam.mode=CAMS[(CAMS.indexOf(cam.mode)+1)%CAMS.length];cam.yaw=0;cam.fov=cam.mode==='cockpit'?70:55;cam.pitch=cam.mode==='chase'?.2:.55;cam.dist=cam.mode==='chase'?400:2600;$('cambtn').textContent=CAM_NAMES[cam.mode]}
+function nextCam(){cam.mode=CAMS[(CAMS.indexOf(cam.mode)+1)%CAMS.length];cam.yaw=0;cam.fov=cam.mode==='cockpit'?70:55;const g=S.pos==='gnd';cam.pitch=cam.mode==='chase'?(g?.6:.2):.55;cam.dist=cam.mode==='chase'?(g?260:400):g?1200:2600;$('cambtn').textContent=CAM_NAMES[cam.mode]}
 function reset3d(){cam.target=null;if(!V)return;V.scene=null;V.built=null;V.planes.clear();$('labels').replaceChildren()}
 function planeList(){
   const list=S.planes.map(p=>({key:p.id,id:p.id,type:p.type,x:p.x,y:p.y,h:p.h,alt:S.pos==='gnd'?AP.elev:Math.max(AP.elev,p.alt),spd:p.spd,p}));
