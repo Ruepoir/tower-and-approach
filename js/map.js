@@ -41,14 +41,15 @@ function stitch(parts){const out=[],same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
 async function fetchOSM(a){
   const la=[],lo=[];for(const r of a.rw){la.push(r[2],r[4]);lo.push(r[3],r[5])}
   const box=[Math.min(...la)-.018,Math.min(...lo)-.028,Math.max(...la)+.018,Math.max(...lo)+.028].map(v=>v.toFixed(4)).join(',');
-  const q=`[out:json][timeout:60];way["aeroway"="aerodrome"]["icao"="${a.icao}"];map_to_area->.f;rel["aeroway"="aerodrome"]["icao"="${a.icao}"];map_to_area->.g;(nwr["aeroway"](${box});way["building"~"terminal|hangar"](${box});way["building"](area.f);way["building"](area.g);nwr["man_made"="tower"]["tower:type"~"control|air_traffic"](${box}););out tags geom;`;
+  const q=`[out:json][timeout:60];way["aeroway"="aerodrome"]["icao"="${a.icao}"];map_to_area->.f;rel["aeroway"="aerodrome"]["icao"="${a.icao}"];map_to_area->.g;(nwr["aeroway"](${box});way["building"~"terminal|hangar"](${box});way["building"](area.f);way["building"](area.g);${MAJOR.has(a.icao)?'nwr["building:part"](area.f);nwr["building:part"](area.g);way["building:part"]('+box+')(if:t["aeroway"]!="");':''}nwr["man_made"="tower"]["tower:type"~"control|air_traffic"](${box}););out tags geom;`;
   let err;
   for(const host of['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
     try{const r=await fetch(host,{method:'POST',body:new URLSearchParams({data:q})});if(!r.ok)throw new Error(r.status);
-      const j=await r.json();const el=j.elements.map(e=>{const t=e.tags||{},k=t.man_made==='tower'?'control_tower':t.aeroway||(t.building==='terminal'?'terminal':t.building==='hangar'?'hangar':t.building?'building':'other');
+      const j=await r.json();const el=j.elements.map(e=>{const t=e.tags||{},k=t.man_made==='tower'?'control_tower':t.aeroway||(t.building==='terminal'?'terminal':t.building==='hangar'?'hangar':t.building?'building':t['building:part']&&t['building:part']!=='no'?'part':'other');
+        const extra=MAJOR.has(a.icao)&&(t.building||t['building:part']||t.aeroway==='terminal')?{t:shapeTags(t)}:{};
         const ll=g=>g.map(p=>[p.lat,p.lon]);
         const rings=e.geometry?[ll(e.geometry)]:e.lat!==undefined?[[[e.lat,e.lon]]]:stitch((e.members||[]).filter(m=>m.role==='outer'&&m.geometry).map(m=>ll(m.geometry)));
-        return rings.map(p=>({k,ref:t.ref||t.name||'',p}))}).flat().filter(e=>e.p.length&&e.k!=='other');
+        return rings.map(p=>({k,ref:t.ref||t.name||'',p,...extra}))}).flat().filter(e=>e.p.length&&e.k!=='other');
       if(el.length)return el;throw new Error('empty')}catch(e){err=e}
   }
   throw err;
@@ -67,12 +68,12 @@ async function download(a,progress){
   try{await saveOSM(a)}catch(e){ground=!!await c.match(osmKey(a.icao))}
   return{failed,ground,total:all.length};
 }
-const OSMV=2;
+const OSMV=3;
 // aircraft models and their textures, kept for offline use
 async function saveModels(c){
-  for(const id of MODEL_IDS){const u='models/'+id+'.bin';let r=await c.match(u);if(!r){r=await fetch(u);if(!r.ok)throw new Error(r.status);await c.put(u,r.clone())}
+  for(const id of MODEL_IDS){const u='models/'+id+'.bin'+MODEL_V;let r=await c.match(u);if(!r){r=await fetch(u);if(!r.ok)throw new Error(r.status);await c.put(u,r.clone())}
     const b=await r.clone().arrayBuffer(),n=new DataView(b).getUint32(0,true);
-    for(const g of JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n))).groups){if(g.tex&&!await c.match('models/'+g.tex)){const t=await fetch('models/'+g.tex);if(t.ok)await c.put('models/'+g.tex,t)}}}
+    for(const g of JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n))).groups){if(g.tex&&!await c.match('models/'+g.tex+MODEL_V)){const t=await fetch('models/'+g.tex+MODEL_V);if(t.ok)await c.put('models/'+g.tex+MODEL_V,t)}}}
 }
 async function saveOSM(a){const el=await fetchOSM(a);await(await caches.open(STORE)).put(osmKey(a.icao),new Response(JSON.stringify(el)));opts.osm={...opts.osm,[a.icao]:OSMV};saveOpts()}
 // airports saved by an older version, or whose building data failed, get it again when online
@@ -130,7 +131,7 @@ function drawAirport(){
   const F=AP.field,close=K>90,satv=layer==='Satellite';
   g.lineJoin='round';g.lineCap='butt';
   if(F&&close){
-    for(const a of F.areas){path(a.p);g.fillStyle=a.k==='apron'?(satv?'#8f969955':'#27383f'):a.k==='terminal'?(satv?'#e8d5a066':'#5b6f86'):'#3d4a55';g.fill()}
+    for(const a of F.areas){if(a.k==='part')continue;path(a.p);g.fillStyle=a.k==='apron'?(satv?'#8f969955':'#27383f'):a.k==='terminal'?(satv?'#e8d5a066':'#5b6f86'):'#3d4a55';g.fill()}
     for(const t of F.taxi){path(t.p);g.strokeStyle=satv?'#55606688':'#44565d';g.lineWidth=Math.max(2,23*M*K);g.lineCap='round';g.stroke();g.strokeStyle='#e4c33b';g.lineWidth=1;g.stroke();g.lineCap='butt'}
   }
   for(const r of AP.runways){

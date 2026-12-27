@@ -3,7 +3,8 @@ import numpy as np
 from PIL import Image
 ROOT='/home/claude/fg'; OUT=ROOT+'/out'
 SKIP=re.compile(r'light|flare|halo|strobe|beacon|nav(red|green|white)|rednav|greennav|whitenav|cone\.|shadow|rain|fog|ice|contrail|smoke|fire|explod|wet|jetway|stair|chock|choke|gpu|pwr|pushback|goldhofert|truck|loader|ramp|fuel|jack|forklift|marker|ti-1500|autopush|cursor|waypoint|cockpit|flightdeck|flight-deck|interior|cabin|panel|instrument|yoke|pedal|pax|seat|overhead|pedestal|throttle|thottle|registration|immat|human|pilot|passenger|cargo|bathtub|mcdu|fmc|hud|lamp|glow|effect|particle|service|groundserv|ground\d|towbar|protect|cover|pitot|tiedown|rbf|flag|RAT|dump|spray|trail|lightmap|reflect|warn|canopyglass',re.I)
-OSKIP=re.compile(r'flare|spot|halo|(green|red|white)nav|navlight|strobe|beacon|landinglights|llight|rhlight|tlight|shadow|contrail|smoke|cabinlighting|cargo_inside|interior|cockpit|^RAT|light-?cone|disc|blur|propeller\.|wing-light|logo-light|lenz',re.I)
+OSKIP=re.compile(r'flare|spot|halo|(green|red|white)nav|navlight|strobe|beacon|landinglights|llight|rhlight|tlight|shadow|contrail|smoke|cabinlighting|cargo_inside|interior|cockpit|^RAT|light-?cone|disc|blur|propeller\.|^PropBlades4$|wing-light|logo-light|lenz',re.I)
+PROP=re.compile(r'^(PropBlades6|PropCone|propL|propR|Propeller)$',re.I)
 def resolve(base,path):
     p=path.strip()
     m=re.match(r'Aircraft/[^/]+/(.*)',p)
@@ -74,7 +75,9 @@ def parse(path,T,t,out,gear):
                 if m[1]>0.6: continue
                 te=tex if tex and os.path.exists(tex) else None
                 col=(255,255,255) if te else tuple(int(x*255) for x in m[0])
-                key=(te,col,g,m[1]>0.05)
+                pr=None
+                if PROP.match(name): c=(W.min(0)+W.max(0))/2; pr=(round(float(c[1])),round(float(c[2])))
+                key=(te,col,g,m[1]>0.05,pr)
                 b=out.setdefault(key,[])
                 for j in range(1,len(refs)-1):
                     tri=(refs[0],refs[j],refs[j+1])
@@ -104,14 +107,18 @@ def build(name,parts,texmax=1024):
     # FlightGear (x aft, y up, z left) to game (x right, y up, z aft)
     cv=lambda v:np.array([-v[2],v[1],v[0]])
     groups=[];blob=bytearray();texs={};allv=[]
+    hubs={}
     for key,tris in out.items():
-        tex,col,g,glass=key
+        tex,col,g,glass,pr=key
         P=np.array([[cv(v) for v,_ in t] for t in tris],np.float32).reshape(-1,3);U=np.array([[uv for _,uv in t] for t in tris],np.float32).reshape(-1,2)
         allv.append(P)
     if not allv: print(name,'EMPTY',log);return
     A=np.concatenate(allv);lo=A.min(0);hi=A.max(0);c=(lo+hi)/2;shift=np.array([c[0],lo[1],c[2]],np.float32);size=hi-lo;ntri=0
     for key,tris in out.items():
-        tex,col,g,glass=key
+        if key[4]: hubs.setdefault(key[4],[]).append(np.array([cv(v) for t in tris for v,_ in t],np.float32)-shift)
+    hubs={k:(np.concatenate(v).min(0)+np.concatenate(v).max(0))/2 for k,v in hubs.items()}
+    for key,tris in out.items():
+        tex,col,g,glass,pr=key
         P=np.array([[cv(v) for v,_ in t] for t in tris],np.float32).reshape(-1,3)-shift;U=np.array([[uv for _,uv in t] for t in tris],np.float32).reshape(-1,2)
         tn=None
         if tex:
@@ -127,9 +134,10 @@ def build(name,parts,texmax=1024):
                 except Exception as e: log.append(str(e));texs[tex]=None
             tn=texs[tex]
         rec=np.concatenate([P,U],1);uniq,idx=np.unique(rec.round(4),axis=0,return_inverse=True)
-        q=np.clip(np.round(uniq[:,:3]*200),-32767,32767).astype('<i2')  # 5 mm steps, up to 163 m
+        hub=hubs.get(pr)
+        q=np.clip(np.round((uniq[:,:3]-(hub if pr else 0))*200),-32767,32767).astype('<i2')  # 5 mm steps, up to 163 m
         while len(blob)%4: blob.append(0)
-        g_={'tex':tn,'col':'#%02x%02x%02x'%col,'gear':g,'glass':glass,'nv':len(uniq),'ni':len(idx),'p':len(blob)}
+        g_={'tex':tn,'col':'#%02x%02x%02x'%col,'gear':g,'glass':glass,'prop':[round(float(v),3) for v in hub] if pr else None,'nv':len(uniq),'ni':len(idx),'p':len(blob)}
         blob+=q.tobytes()
         while len(blob)%4: blob.append(0)
         g_['u']=len(blob);blob+=uniq[:,3:].astype('<f4').tobytes();g_['i']=len(blob);blob+=idx.astype('<u4').tobytes();groups.append(g_);ntri+=len(idx)//3

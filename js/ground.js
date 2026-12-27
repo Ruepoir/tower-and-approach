@@ -11,7 +11,7 @@ function buildField(el){
       if(e.k!=='runway')F.taxi.push({ref:e.ref,lane:e.k==='taxilane',p:e.p.map(P)});
       for(let i=1;i<e.p.length;i++){const a=node(e.p[i-1]),b=node(e.p[i]),d=dist(F.nodes[a],F.nodes[b]),ref=e.k==='runway'?'':e.ref,rw=e.k==='runway';
         F.adj[a].push({to:b,d,ref,rw});F.adj[b].push({to:a,d,ref,rw})}
-    }else if(e.k==='apron'||e.k==='terminal'||e.k==='hangar'||e.k==='building'){if(e.p.length>2)F.areas.push({k:e.k,ref:e.k==='terminal'?e.ref:'',p:e.p.map(P)})}
+    }else if(e.k==='apron'||e.k==='terminal'||e.k==='hangar'||e.k==='building'||e.k==='part'){if(e.p.length>2)F.areas.push({k:e.k,ref:e.k==='terminal'?e.ref:'',p:e.p.map(P),t:e.t})}
     else if(e.k==='parking_position'||e.k==='gate')F.stands.push({ref:e.ref,gate:e.k==='gate',p:P(e.p[e.p.length-1]),pts:e.p.map(P)});
     else if(e.k==='holding_position'&&e.p.length===1)F.holds.push(P(e.p[0]));
   }

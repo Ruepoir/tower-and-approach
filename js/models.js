@@ -64,18 +64,20 @@ function creased(geo){
     const l=Math.hypot(x,y,z)||1;out[v*3]=x/l;out[v*3+1]=y/l;out[v*3+2]=z/l}
   g.setAttribute('normal',new THREE.BufferAttribute(out,3));return g;
 }
+const MODEL_V='?v=2'; // bump when the model files change, so saved copies are replaced
 function loadModel(id){
   if(MODELS[id])return MODELS[id];
   const m=MODELS[id]={ready:null};
-  fetch('models/'+id+'.bin').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(buf=>{
+  fetch('models/'+id+'.bin'+MODEL_V).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(buf=>{
     const hl=new DataView(buf).getUint32(0,true),head=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,hl))),base=4+hl,body=new THREE.Group(),gear=new THREE.Group(),tex={},loader=new THREE.TextureLoader();
     for(const q of head.groups){
       const pos=Float32Array.from(new Int16Array(buf,base+q.p,q.nv*3),v=>v/200),geo=new THREE.BufferGeometry();
       geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(buf.slice(base+q.u,base+q.u+q.nv*8)),2));
       geo.setIndex(new THREE.BufferAttribute(new Uint32Array(buf.slice(base+q.i,base+q.i+q.ni*4)),1));
-      let map=null;if(q.tex){map=tex[q.tex];if(!map){map=tex[q.tex]=loader.load('models/'+q.tex);map.colorSpace=THREE.SRGBColorSpace;map.wrapS=map.wrapT=THREE.RepeatWrapping;map.anisotropy=4}}
+      let map=null;if(q.tex){map=tex[q.tex];if(!map){map=tex[q.tex]=loader.load('models/'+q.tex+MODEL_V);map.colorSpace=THREE.SRGBColorSpace;map.wrapS=map.wrapT=THREE.RepeatWrapping;map.anisotropy=4}}
       const material=new THREE.MeshPhongMaterial({color:new THREE.Color(q.col),map,side:THREE.DoubleSide,shininess:70,specular:0x333333,alphaTest:map?.3:0,transparent:q.glass,opacity:q.glass?.7:1});
-      (q.gear?gear:body).add(new THREE.Mesh(creased(geo),material));
+      const mesh=new THREE.Mesh(creased(geo),material);
+      if(q.prop){const hub=new THREE.Group();hub.name='prop';hub.position.set(...q.prop);hub.add(mesh);body.add(hub)}else(q.gear?gear:body).add(mesh);
     }
     m.ready={body,gear,len:head.len};
   }).catch(()=>{delete MODELS[id]});
@@ -88,7 +90,7 @@ function modelPlane(type){
   const g=new THREE.Group(),inner=new THREE.Group(),gear=d.gear.clone();inner.add(d.body.clone(),gear);inner.scale.setScalar(TYPES[type].len/d.len);g.add(inner);
   const beacon=new THREE.Mesh(new THREE.SphereGeometry(Math.max(.18,TYPES[type].len*.006),8,6),mat(0xff3030,{emissive:0xff0000}));
   const top=new THREE.Box3().setFromObject(d.body);beacon.position.set(0,(top.min.y+top.max.y)/2*inner.scale.y,0);g.add(beacon);
-  g.userData={gear,beacon,props:[],real:true};return g;
+  const props=[];inner.traverse(o=>{if(o.name==='prop')props.push(o)});g.userData={gear,beacon,props,real:true};return g;
 }
 function buildPlane(type,id){
   const T=TYPES[type],s=SHAPES[T.cat],g=new THREE.Group(),col=liveryOf(id);

@@ -50,7 +50,9 @@ function buildWorld(){
   const F=AP.field,y=gy();
   if(F){
     const blocks=new THREE.Group();scene.add(blocks);
-    for(const a of F.areas){if(a.k==='apron')scene.add(flat(a.p,y-.2,0x8b9296));else building(blocks,a.p,a.k,y)}
+    for(const a of F.areas)if(a.k==='apron')scene.add(flat(a.p,y-.2,0x8b9296));
+    if(MAJOR.has(AP.icao))detailedBuildings(blocks,F.areas,AP.icao,y);
+    else for(const a of F.areas)if(a.k!=='apron'&&a.k!=='part')building(blocks,a.p,a.k,y);
     // walkways to the gates
     const terms=F.areas.filter(a=>a.k==='terminal');
     for(const k of F.parks){if(k.cls!=='airline')continue;let best=null,bd=110*M;
@@ -74,8 +76,8 @@ function buildWorld(){
     for(let d=0;d<=r.len*NM;d+=60)for(const s of[-w/2,w/2]){const p=[r.le[0]+u[0]*d/NM+n[0]*s/NM,r.le[1]+u[1]*d/NM+n[1]*s/NM];lights.push(p[0]*NM,y+.8,p[1]*NM)}
   }
   const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(lights,3));scene.add(new THREE.Points(lg,new THREE.PointsMaterial({color:0xfff3b0,size:3,sizeAttenuation:false})));
-  const t=towerPos(),tw=controlTower();tw.position.set(t[0]*NM,y,t[1]*NM);scene.add(tw);
-  const marks=[{name:'TOWER',pos:new THREE.Vector3(t[0]*NM,y+104,t[1]*NM)}];
+  const t=towerPos(),tw=MAJOR.has(AP.icao)?landmarkTower(AP.icao):controlTower();V.eye=tw.userData.eye||84;tw.position.set(t[0]*NM,y,t[1]*NM);scene.add(tw);
+  const marks=[{name:'TOWER',pos:new THREE.Vector3(t[0]*NM,y+V.eye+20,t[1]*NM)}];
   const r0=AP.runways[0],u0=vec(r0.ends[0].hdg),rd=radarHead();rd.position.set((r0.le[0]+r0.he[0])/2*NM-u0[1]*480,y,(r0.le[1]+r0.he[1])/2*NM+u0[0]*480);scene.add(rd);scene.userData.dish=rd.userData.dish;
   for(const r of AP.runways)for(const e of r.ends)runwayKit(scene,e,r.ends.find(o=>o!==e).thr,y);
   const stations=[];
@@ -126,14 +128,15 @@ function draw3d(){
     const turn=diff(o.h,q.h);o.h=q.h;o.bank+=((S.pos==='gnd'||q.alt<AP.elev+50?0:Math.max(-.45,Math.min(.45,turn*2)))-o.bank)*.06;
     const m=o.mesh;m.position.set(q.x*NM,q.alt*FT,q.y*NM);m.rotation.set(o.pitch,-q.h*Math.PI/180,-o.bank,'YXZ');
     m.userData.gear.visible=q.alt<AP.elev+2000;m.userData.beacon.visible=S.t%1<.15||q.spd===0;
-    for(const p of m.userData.props)p.rotation.z+=q.spd>1?.9:.25;
+    const off=q.key?.toString().startsWith('park')||q.p?.stage==='gate';
+    if(!off)for(const p of m.userData.props)p.rotation.z+=q.spd>1?.45:.3;
   }
   for(const[k,o]of V.planes)if(!seen.has(k)){V.scene.remove(o.mesh);o.label?.remove();V.planes.delete(k)}
   // ---- camera ----
   const p=sel(),o=p&&V.planes.get(p.id),focus=o?o.mesh.position:new THREE.Vector3(0,gy(),0),hdg=(p?p.h:S.arr.hdg)*Math.PI/180;
   c.up.set(0,1,0);
   if(cam.mode==='tower'||cam.mode==='runway'){
-    let eye;if(cam.mode==='tower'){const t=towerPos();eye=new THREE.Vector3(t[0]*NM,gy()+84,t[1]*NM)}
+    let eye;if(cam.mode==='tower'){const t=towerPos();eye=new THREE.Vector3(t[0]*NM,gy()+V.eye,t[1]*NM)}
     else{const e=S.pos==='app'?S.arr:S.dep,u=vec(e.hdg),a=[e.thr[0]+u[0]*.2-u[1]*.06,e.thr[1]+u[1]*.2+u[0]*.06];eye=new THREE.Vector3(a[0]*NM,gy()+4,a[1]*NM)}
     c.position.copy(eye);const look=o?focus.clone():new THREE.Vector3(S.arr.thr[0]*NM,gy(),S.arr.thr[1]*NM);
     const d=look.sub(eye),L=d.length(),yaw=Math.atan2(d.x,-d.z)+cam.yaw,pit=Math.max(-1.2,Math.min(1.2,Math.asin(d.y/(L||1))-(cam.pitch-.55)));
