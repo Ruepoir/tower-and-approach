@@ -102,7 +102,7 @@ const GND={
   stand(p,ref){const s=AP.field.parks.find(s=>s.ref===ref);p.stand=ref;p.goal=s.n;p.spot=s.p;GND.taxi(p)},
   hold(p){p.held=true;tx_(p,'hold position','Holding position')},
   cont(p){p.held=false;p.give=null;p.call=false;tx_(p,'continue taxi','Continuing')},
-  cross(p){const s=p.stops.find(s=>!s.ok);if(!s)return;s.ok=true;p.held=false;p.call=false;const r=AP.runways[s.rw],name=r.ends[0].id+'/'+r.ends[1].id;
+  cross(p){const s=p.stops.find(s=>!s.ok);if(!s)return;s.ok=true;p.held=false;p.call=false;p.moving=true;p.stage='taxi';const r=AP.runways[s.rw],name=r.ends[0].id+'/'+r.ends[1].id;
     if((S.rwUse[s.rw]||0)>S.t)mistake('RUNWAY INCURSION: '+p.id+' cleared across runway '+name+' with traffic using it!',2);
     tx_(p,'cross runway '+name,'Crossing '+name)},
   give(p,other){p.give=other;tx_(p,'give way to the '+TYPES[S.planes.find(q=>q.id===other).type].name+', then continue','Giving way')},
