@@ -83,7 +83,8 @@ function loadModel(id){
 }
 // a ready model sized to the type, or null while it is still loading
 function modelPlane(type){
-  const d=loadModel(MODEL_OF[type]||type).ready;if(!d)return null;
+  const id=MODEL_OF[type]||type;if(!MODEL_IDS.includes(id))return null;
+  const d=loadModel(id).ready;if(!d)return null;
   const g=new THREE.Group(),inner=new THREE.Group(),gear=d.gear.clone();inner.add(d.body.clone(),gear);inner.scale.setScalar(TYPES[type].len/d.len);g.add(inner);
   const beacon=new THREE.Mesh(new THREE.SphereGeometry(Math.max(.18,TYPES[type].len*.006),8,6),mat(0xff3030,{emissive:0xff0000}));
   const top=new THREE.Box3().setFromObject(d.body);beacon.position.set(0,(top.min.y+top.max.y)/2*inner.scale.y,0);g.add(beacon);
