@@ -41,7 +41,7 @@ function stitch(parts){const out=[],same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
 async function fetchOSM(a){
   const la=[],lo=[];for(const r of a.rw){la.push(r[2],r[4]);lo.push(r[3],r[5])}
   const box=[Math.min(...la)-.018,Math.min(...lo)-.028,Math.max(...la)+.018,Math.max(...lo)+.028].map(v=>v.toFixed(4)).join(',');
-  const q=`[out:json][timeout:60];way["aeroway"="aerodrome"]["icao"="${a.icao}"];map_to_area->.f;rel["aeroway"="aerodrome"]["icao"="${a.icao}"];map_to_area->.g;(nwr["aeroway"](${box});way["building"~"terminal|hangar"](${box});way["building"](area.f);way["building"](area.g);${MAJOR.has(a.icao)?'nwr["building:part"](area.f);nwr["building:part"](area.g);way["building:part"]('+box+')(if:t["aeroway"]!="");':''}nwr["man_made"="tower"]["tower:type"~"control|air_traffic"](${box}););out tags geom;`;
+  const q=`[out:json][timeout:60];way["aeroway"="aerodrome"]["icao"="${a.icao}"];map_to_area->.f;rel["aeroway"="aerodrome"]["icao"="${a.icao}"];map_to_area->.g;(nwr["aeroway"](${box});way["building"~"terminal|hangar"](${box});way["building"](area.f);way["building"](area.g);${MAJOR.has(a.icao)?'nwr["building"](area.f);nwr["building"](area.g);nwr["building:part"](area.f);nwr["building:part"](area.g);':''}nwr["man_made"="tower"]["tower:type"~"control|air_traffic"](${box}););out tags geom;`;
   let err;
   for(const host of['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
     try{const r=await fetch(host,{method:'POST',body:new URLSearchParams({data:q})});if(!r.ok)throw new Error(r.status);
@@ -68,7 +68,7 @@ async function download(a,progress){
   try{await saveOSM(a)}catch(e){ground=!!await c.match(osmKey(a.icao))}
   return{failed,ground,total:all.length};
 }
-const OSMV=3;
+const OSMV=4;
 // aircraft models and their textures, kept for offline use
 async function saveModels(c){
   for(const id of MODEL_IDS){const u='models/'+id+'.bin'+MODEL_V;let r=await c.match(u);if(!r){r=await fetch(u);if(!r.ok)throw new Error(r.status);await c.put(u,r.clone())}
